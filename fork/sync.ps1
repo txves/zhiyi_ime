@@ -212,7 +212,7 @@ if ($bypass) {
     throw '上游在别处直接写了会话级互斥体名，需改为使用 kServerInstanceMutex。'
 }
 # 另两个补丁只提示：上游采纳或改写了同样的修复时，找不到是正常的
-if (-not (& git grep -l -F 'caret_answered_as_composition_start' -- tsf/src/edit_session.cpp)) {
+if (-not (& git grep -l -F 'unlaid_composition_start' -- tsf/src/edit_session.cpp)) {
     Write-Host '提示：tsf/src/edit_session.cpp 里没有光标修复补丁（上游已采纳时正常）。' -ForegroundColor Yellow
 }
 if (-not (& git grep -l -F 'immersive_dark_highlight' -- ui/src/candidate_window.cc)) {
