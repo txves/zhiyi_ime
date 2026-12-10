@@ -5,7 +5,7 @@
 1. **工具提交**：本目录 `fork/`（说明、同步脚本、自检程序），全是新文件，不会与上游冲突。它排在前面，所以变基冲突时这些文件仍在工作区里；
 2. **补丁提交**：只改 `shared/include/cxxime/server_launcher.h` 一处（见「问题与改法」）；
 3. 只改 `fork/` 的文档提交，不会冲突；
-4. **光标修复**和**深色选中项**两个补丁提交，见「补丁」一节。
+4. **光标修复**、**选中项配色**、**小字号**三个补丁提交，见「补丁」一节。
 
 fork 的 `main` 不做改动，安装和构建都用 `runas-other-user` 分支。
 
@@ -101,21 +101,26 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 
 ## 补丁
 
-除了上面的 runas 补丁，还有两个与 runas 无关的改动。变基冲突时按文件对照：
+除了上面的 runas 补丁，还有三个与 runas 无关的改动。变基冲突时按文件对照：
 
 | 补丁 | 改动的文件 | 冲突时 |
 |---|---|---|
 | runas：互斥体按用户区分 | `shared/include/cxxime/server_launcher.h` | 保留上游的新内容，再把 `kServerInstanceMutex` 的定义换回补丁里的 `ServerInstanceMutexName` 版本 |
 | 光标修复：在 Edge、Chrome 里打字时，候选框不再先跳到拼音串开头 | `tsf/src/edit_session.cpp`、`edit_session.h`、`text_service.h`、`text_service_layout.cpp`、`text_service_response.cpp` | 与提交给上游的 PR（分支 `fix/chromium-unlaid-caret`，英文注释）是同一个提交。上游原样合并后，变基会自动丢弃它；上游改写了同一段代码时，以上游为准 |
-| 深色选中项：内置深色外观的选中项改为深蓝底、浅色字 | `ui/src/candidate_window.cc` 的 `immersive_dark_highlight` 和 `theme_for_rendering` | 保留上游的新内容，再把 `theme_for_rendering` 开头不是高对比度时的那行换回补丁版本 |
+| 选中项配色：内置外观的选中项，深色改为深蓝底、浅色字，浅色改为浅蓝底、深色字 | `ui/src/candidate_window.cc` 的 `immersive_dark_highlight`、`immersive_light_highlight` 和 `theme_for_rendering` | 保留上游的新内容，再把 `theme_for_rendering` 开头不是高对比度时的那几行换回补丁版本 |
+| 小字号：设置里的“小”从 12 pt 改为 10 pt | `settings/lists_view_model.h`、`settings/editor_general_panel.cc` 的 `kFontSmall` | 保留上游的新内容，再把 `kFontSmall` 改回 10 |
 
 **光标修复的原因**：Chromium 对刚输入、还没排版的字母答“没有排版”（`TS_E_NOLAYOUT`），排好版后再通知布局变化。上游这时改用整个组合串的矩形代替光标，而 Chromium 给的这个矩形只有第一个字母，于是每按一键，候选框先跳到串首、再回到光标处。补丁的做法是：光标在串首之后、答案又来自这个替代矩形时，判定为还没排版（`unlaid_composition_start`）。这时不把它记作光标，已显示的候选框留在原处；还没显示时继续等首次排版，超时仍按暂定位置显示。等布局变化后再移动。
 
-**深色选中项**：只改候选框绘制用的颜色，浅色外观、皮肤、高对比度和语音浮窗不变，跟随系统照常切换。颜色在 `immersive_dark_highlight` 里：
+**选中项配色**：只改候选框绘制用的颜色，皮肤、高对比度和语音浮窗不变，跟随系统照常切换。上游的选中项是深色外观浅蓝底、深色字，浅色外观蓝底、白字，这里都反过来：
 
-- 选中项：深蓝底 `#1A366E`、浅色字；
-- AI 推荐项选中时：深蓝到深紫 `#3C2A76` 的渐变，星星改用浅色；
-- AI 推荐项未选中时：同一渐变的 40%。
+| | 深色外观（`immersive_dark_highlight`） | 浅色外观（`immersive_light_highlight`） |
+|---|---|---|
+| 选中项 | 深蓝底 `#1A366E`、浅色字 | 浅蓝底 `#B8CFF8`、深蓝黑字 `#0B1A33` |
+| AI 推荐项选中时 | 深蓝到深紫 `#3C2A76` 的渐变，星星浅色 | 浅蓝到浅紫 `#D6C6FB` 的渐变，星星深蓝到深紫 |
+| AI 推荐项未选中时 | 同一渐变的 40% | 同一渐变的 40% |
+
+**小字号**：设置里“字号”的“小”是 10 pt（上游 12 pt），中、大不变（14、17 pt）。
 
 ## 已知的副作用（不影响安全）
 
