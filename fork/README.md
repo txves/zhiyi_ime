@@ -106,10 +106,10 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 | 补丁 | 改动的文件 | 冲突时 |
 |---|---|---|
 | runas：互斥体按用户区分 | `shared/include/cxxime/server_launcher.h` | 保留上游的新内容，再把 `kServerInstanceMutex` 的定义换回补丁里的 `ServerInstanceMutexName` 版本 |
-| 光标修复：在 Edge、Chrome 里打字时，候选框不再先跳到拼音串开头 | `tsf/src/edit_session.cpp`、`edit_session.h`、`text_service.h`、`text_service_layout.cpp`、`text_service_response.cpp` | 计划提交给上游。上游采纳后变基会自动丢弃这个提交；上游改写了同一段代码时，以上游为准 |
+| 光标修复：在 Edge、Chrome 里打字时，候选框不再先跳到拼音串开头 | `tsf/src/edit_session.cpp`、`edit_session.h`、`text_service.h`、`text_service_layout.cpp`、`text_service_response.cpp` | 与提交给上游的 PR（分支 `fix/chromium-unlaid-caret`，英文注释）是同一个提交。上游原样合并后，变基会自动丢弃它；上游改写了同一段代码时，以上游为准 |
 | 深色选中项：内置深色外观的选中项改为深蓝底、浅色字 | `ui/src/candidate_window.cc` 的 `immersive_dark_highlight` 和 `theme_for_rendering` | 保留上游的新内容，再把 `theme_for_rendering` 开头不是高对比度时的那行换回补丁版本 |
 
-**光标修复的原因**：Chromium 在新输入的字母排好版之前，把组合串里任何位置都答成串首，排好版后再通知布局变化。输入法照这个答案移动候选框，每按一键就先跳到串首、再回到光标处。补丁的做法是：光标在串首之后、答出的位置却和串首重合时，判定为还没排版，已显示的候选框留在原处，等布局变化后再移动。
+**光标修复的原因**：Chromium 对刚输入、还没排版的字母答“没有排版”（`TS_E_NOLAYOUT`），排好版后再通知布局变化。上游这时改用整个组合串的矩形代替光标，而 Chromium 给的这个矩形只有第一个字母，于是每按一键，候选框先跳到串首、再回到光标处。补丁的做法是：光标在串首之后、答案又来自这个替代矩形时，判定为还没排版（`unlaid_composition_start`）。这时不把它记作光标，已显示的候选框留在原处；还没显示时继续等首次排版，超时仍按暂定位置显示。等布局变化后再移动。
 
 **深色选中项**：只改候选框绘制用的颜色，浅色外观、皮肤、高对比度和语音浮窗不变，跟随系统照常切换。颜色在 `immersive_dark_highlight` 里：
 
