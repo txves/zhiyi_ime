@@ -215,8 +215,11 @@ if ($bypass) {
 if (-not (& git grep -l -F 'unlaid_composition_start' -- tsf/src/edit_session.cpp)) {
     Write-Host '提示：tsf/src/edit_session.cpp 里没有光标修复补丁（上游已采纳时正常）。' -ForegroundColor Yellow
 }
-if (-not (& git grep -l -F 'immersive_dark_highlight' -- ui/src/candidate_window.cc)) {
-    Write-Host '提示：ui/src/candidate_window.cc 里没有深色选中项补丁，深色候选框会是上游的样子。' -ForegroundColor Yellow
+if (-not (& git grep -l -F 'immersive_light_highlight' -- ui/src/candidate_window.cc)) {
+    Write-Host '提示：ui/src/candidate_window.cc 里没有选中项配色补丁，候选框的选中项会是上游的样子。' -ForegroundColor Yellow
+}
+if (-not (& git grep -l -F 'kFontSmall = 10' -- settings/lists_view_model.h)) {
+    Write-Host '提示：settings/lists_view_model.h 里没有小字号补丁，设置里的「小」会是上游的 12 pt。' -ForegroundColor Yellow
 }
 $gxx = Get-Command g++ -ErrorAction SilentlyContinue
 if ($gxx) {
