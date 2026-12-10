@@ -2,6 +2,7 @@
 # 备份对象是 scripts/deps.lock.json 钉住的全部文件：上游训练的推荐模型（抱抱脸 zhiyi-ime）、n-gram、
 # 语言包、VAD，以及 ONNX Runtime、WebView2 SDK、NSIS。按 SHA-256 命名，存两份：
 #   本机 fork\mirror\<sha256>（git 已忽略）；fork 的 Release “deps-mirror” 的附件 <sha256>。
+# 两处都只留当前锁文件的版本：上游换掉的旧模型、旧工具链会被删除，不会越积越多。
 # 上游的 scripts/fetch_deps.py 本来就先按 SHA-256 查下载缓存（tools-cache/downloads），命中就不联网，
 # 所以只要把这些文件放进缓存，CI 就不再需要上游的下载地址。
 # 用法（sync.ps1 每次同步后会自动运行第一种）：
@@ -49,6 +50,10 @@ $pins = foreach ($it in $lock.items) {
     if ($it.url_base) { foreach ($f in $it.files) { [pscustomobject]@{ item = $it.name; url = $it.url_base + $f.name; sha = $f.sha256 } } }
     else { [pscustomobject]@{ item = $it.name; url = $it.url; sha = $it.sha256 } }
 }
+# 锁文件格式变了时读不出条目，后面的“删除旧版本”会把备份删光：先停下
+if (@($pins).Count -eq 0 -or @($pins | Where-Object { $_.sha -notmatch '^[0-9a-f]{64}$' -or -not $_.url })) {
+    throw 'scripts/deps.lock.json 的格式与本脚本不符，未下载、未删除任何文件，需要更新本脚本。'
+}
 
 # 1. 本机备份：已有且哈希正确的跳过；新下载的先校验再改名
 $dir = Join-Path (Get-Location) 'fork\mirror'
@@ -67,11 +72,13 @@ foreach ($p in $pins) {
     }
     Move-Item -Force "$file.part" $file
 }
-# 对照表（哪个哈希是哪个文件），历次的都保留
+# 删除不在当前锁文件里的旧版本（连同下载到一半的 .part）
+$keep = @($pins | ForEach-Object { $_.sha }) + 'index.tsv'
+Get-ChildItem $dir -File | Where-Object { $keep -notcontains ($_.Name -replace '\.part$', '') } |
+    ForEach-Object { Write-Host "删除旧版本：$($_.Name)"; Remove-Item $_.FullName }
+# 对照表：哪个哈希是哪个文件
 $index = Join-Path $dir 'index.tsv'
-$lines = @(if (Test-Path $index) { Get-Content -Encoding UTF8 $index }) +
-         @($pins | ForEach-Object { "$($_.sha)`t$($_.item)`t$($_.url)" })
-[IO.File]::WriteAllLines($index, [string[]]($lines | Sort-Object -Unique))
+[IO.File]::WriteAllLines($index, [string[]]($pins | ForEach-Object { "$($_.sha)`t$($_.item)`t$($_.url)" } | Sort-Object -Unique))
 
 # 2. fork 的 Release：没有就建（标为非最新版，不触发任何工作流），只上传缺的附件。
 # PowerShell 5.1 在 Stop 模式下会把外部命令写到错误输出的文字当成致命错误，这里改为只看退出码
@@ -108,4 +115,11 @@ foreach ($p in ($pins | Sort-Object sha -Unique)) {
     Send-Asset (Join-Path $dir $p.sha)
 }
 Send-Asset $index
+# Release 上也删掉旧版本：-UseMirror 时 CI 会下载全部附件。删除失败不影响构建，下次再删
+foreach ($name in $have) {
+    if ($keep -contains $name) { continue }
+    Write-Host "删除 Release 上的旧版本：$name"
+    & gh release delete-asset $Tag $name -R $repo -y
+    if ($LASTEXITCODE -ne 0) { Write-Host "删除失败，下次运行时再删：$name" -ForegroundColor Yellow }
+}
 Write-Host "依赖镜像已齐全：本机 $dir；https://github.com/$repo/releases/tag/$Tag"

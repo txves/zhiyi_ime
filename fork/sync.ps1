@@ -192,8 +192,7 @@ while ($rc -ne 0 -and (Test-Path "$gitDir/rebase-merge") -and -not (& git diff -
     $rc = $LASTEXITCODE
 }
 if ($rc -ne 0) {
-    Write-Host '变基有冲突。补丁只改 shared/include/cxxime/server_launcher.h 一处：保留上游的新改动，' -ForegroundColor Red
-    Write-Host '再把 kServerInstanceMutex 的定义换成补丁里的 ServerInstanceMutexName 版本。然后：' -ForegroundColor Red
+    Write-Host '变基有冲突。冲突的文件属于哪个补丁、怎么取舍，见 fork\README.md 的「补丁」一节。然后：' -ForegroundColor Red
     Write-Host '  git add <文件>; git rebase --continue    （放弃：git rebase --abort）'
     Write-Host '完成后重新运行本脚本。'
     exit 1
@@ -211,6 +210,13 @@ if ($bypass) {
     $bypass | ForEach-Object { Write-Host "  $_" }
     throw '上游在别处直接写了会话级互斥体名，需改为使用 kServerInstanceMutex。'
 }
+# 另两个补丁只提示：上游采纳或改写了同样的修复时，找不到是正常的
+if (-not (& git grep -l -F 'caret_answered_as_composition_start' -- tsf/src/edit_session.cpp)) {
+    Write-Host '提示：tsf/src/edit_session.cpp 里没有光标修复补丁（上游已采纳时正常）。' -ForegroundColor Yellow
+}
+if (-not (& git grep -l -F 'immersive_dark_highlight' -- ui/src/candidate_window.cc)) {
+    Write-Host '提示：ui/src/candidate_window.cc 里没有深色选中项补丁，深色候选框会是上游的样子。' -ForegroundColor Yellow
+}
 $gxx = Get-Command g++ -ErrorAction SilentlyContinue
 if ($gxx) {
     $exe = Join-Path $env:TEMP 'zhiyi_verify_runas_patch.exe'
@@ -223,7 +229,7 @@ if ($gxx) {
 
 # 5. 推送补丁分支（只覆盖本脚本上次推送的状态）
 Run git @('push', '--force-with-lease', 'origin', $Branch)
-# 补齐构建依赖的备份（上游换了模型等依赖时只下载、上传新的），上游消失后仍能构建，见 mirror_deps.ps1。
+# 补齐构建依赖的备份（上游换了模型等依赖时只下载、上传新的，删掉旧的），上游消失后仍能构建，见 mirror_deps.ps1。
 # 失败不影响本次构建，下次同步时会再补
 & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'mirror_deps.ps1')
 if ($LASTEXITCODE -ne 0) {

@@ -3,8 +3,9 @@
 分支 `runas-other-user` = 上游 `main` + 以下提交：
 
 1. **工具提交**：本目录 `fork/`（说明、同步脚本、自检程序），全是新文件，不会与上游冲突。它排在前面，所以变基冲突时这些文件仍在工作区里；
-2. **补丁提交**：只改 `shared/include/cxxime/server_launcher.h` 一处；
-3. 之后可能还有只改 `fork/` 的文档提交，同样不会冲突。
+2. **补丁提交**：只改 `shared/include/cxxime/server_launcher.h` 一处（见「问题与改法」）；
+3. 只改 `fork/` 的文档提交，不会冲突；
+4. **光标修复**和**深色选中项**两个补丁提交，见「补丁」一节。
 
 fork 的 `main` 不做改动，安装和构建都用 `runas-other-user` 分支。
 
@@ -76,7 +77,7 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 
 放在其他规则之前，例如写进 Clash Party 的覆写（YAML），用 `+rules:` 插到订阅规则的最前面。不支持正则的客户端可用 `DOMAIN-KEYWORD,productionresultssa,代理组名`。Windows 更新走 `*.windowsupdate.com`、`*.delivery.mp.microsoft.com`，不会被这条规则匹配。
 
-变基如果冲突，只可能在 `server_launcher.h` 的那一处：保留上游的新内容，再把 `kServerInstanceMutex` 的定义换回补丁版本，然后执行 `git add`、`git rebase --continue`，再重新运行脚本。脚本已开启 `rerere`，同样的冲突第二次会自动解决。
+变基如果冲突，按冲突的文件在「补丁」一节找到对应的补丁，保留上游的新内容、再把补丁的改动加回去，然后执行 `git add`、`git rebase --continue`，再重新运行脚本。脚本已开启 `rerere`，同样的冲突第二次会自动解决。
 
 ## 上游消失时
 
@@ -89,7 +90,7 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
   - 语音端点检测模型和中英词汇包（上游 Release）；
   - ONNX Runtime、DirectML、WebView2 SDK 和 NSIS。
 
-  同步脚本每次推送后运行 `fork\mirror_deps.ps1`，上游换了依赖时只补新的。`index.tsv` 列出每个哈希对应的文件和原始地址，也可以单独运行这个脚本补齐。
+  同步脚本每次推送后运行 `fork\mirror_deps.ps1`：上游换了依赖时只下载新的，旧版本在本机和 Release 上都删掉，备份始终只有当前构建要用的这一份（现在约 130 MB）。`index.tsv` 列出每个哈希对应的文件和原始地址，也可以单独运行这个脚本补齐。
 - **上游消失后的操作**：运行 `powershell -ExecutionPolicy Bypass -File fork\mirror_deps.ps1 -UseMirror`。它在工作流的「Restore downloads」前插入一步，把镜像下载到构建缓存目录，并提交这处改动。之后的步骤：
   1. 推送：`git push origin runas-other-user`；
   2. 触发构建：`gh workflow run release-installer.yml --ref runas-other-user -R txves/zhiyi_ime`；
@@ -97,6 +98,24 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 
   同步脚本的其余步骤要从上游取代码，上游消失后无法运行。上游的 `fetch_deps.py` 先按哈希查缓存，命中就不访问原地址。只在上游消失后才改工作流，因为那时上游不再更新，不会产生冲突。
 - **已安装的输入法**：模型和词库都在本机，照常使用。失去的只是联网功能：设置里的更新检查失败；翻译、语音模型和词汇包更新这类按钮下载也会失败，已经下载的继续可用。这些按需下载的文件不在锁文件里，没有备份。
+
+## 补丁
+
+除了上面的 runas 补丁，还有两个与 runas 无关的改动。变基冲突时按文件对照：
+
+| 补丁 | 改动的文件 | 冲突时 |
+|---|---|---|
+| runas：互斥体按用户区分 | `shared/include/cxxime/server_launcher.h` | 保留上游的新内容，再把 `kServerInstanceMutex` 的定义换回补丁里的 `ServerInstanceMutexName` 版本 |
+| 光标修复：在 Edge、Chrome 里打字时，候选框不再先跳到拼音串开头 | `tsf/src/edit_session.cpp`、`edit_session.h`、`text_service.h`、`text_service_layout.cpp`、`text_service_response.cpp` | 计划提交给上游。上游采纳后变基会自动丢弃这个提交；上游改写了同一段代码时，以上游为准 |
+| 深色选中项：内置深色外观的选中项改为深蓝底、浅色字 | `ui/src/candidate_window.cc` 的 `immersive_dark_highlight` 和 `theme_for_rendering` | 保留上游的新内容，再把 `theme_for_rendering` 开头不是高对比度时的那行换回补丁版本 |
+
+**光标修复的原因**：Chromium 在新输入的字母排好版之前，把组合串里任何位置都答成串首，排好版后再通知布局变化。输入法照这个答案移动候选框，每按一键就先跳到串首、再回到光标处。补丁的做法是：光标在串首之后、答出的位置却和串首重合时，判定为还没排版，已显示的候选框留在原处，等布局变化后再移动。
+
+**深色选中项**：只改候选框绘制用的颜色，浅色外观、皮肤、高对比度和语音浮窗不变，跟随系统照常切换。颜色在 `immersive_dark_highlight` 里：
+
+- 选中项：深蓝底 `#1A366E`、浅色字；
+- AI 推荐项选中时：深蓝到深紫 `#3C2A76` 的渐变，星星改用浅色；
+- AI 推荐项未选中时：同一渐变的 40%。
 
 ## 已知的副作用（不影响安全）
 
