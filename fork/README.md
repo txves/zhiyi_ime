@@ -108,7 +108,7 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 | runas：互斥体按用户区分 | `shared/include/cxxime/server_launcher.h` | 保留上游的新内容，再把 `kServerInstanceMutex` 的定义换回补丁里的 `ServerInstanceMutexName` 版本 |
 | 光标修复：在 Edge、Chrome 里打字时，候选框不再先跳到拼音串开头 | `tsf/src/edit_session.cpp`、`edit_session.h`、`text_service.h`、`text_service_layout.cpp`、`text_service_response.cpp` | 与提交给上游的 PR（分支 `fix/chromium-unlaid-caret`，英文注释）是同一个提交。上游原样合并后，变基会自动丢弃它；上游改写了同一段代码时，以上游为准 |
 | 选中项配色：内置外观的选中项，深色改为深蓝底、浅色字，浅色改为浅蓝底、深色字 | `ui/src/candidate_window.cc` 的 `immersive_dark_highlight`、`immersive_light_highlight` 和 `theme_for_rendering` | 保留上游的新内容，再把 `theme_for_rendering` 开头不是高对比度时的那几行换回补丁版本 |
-| 小字号：设置里的“小”从 12 pt 改为 10 pt | `settings/lists_view_model.h`、`settings/editor_general_panel.cc` 的 `kFontSmall` | 保留上游的新内容，再把 `kFontSmall` 改回 10 |
+| 小字号：设置里的“小”从 12 pt 改为 11 pt | `settings/lists_view_model.h`、`settings/editor_general_panel.cc` 的 `kFontSmall` | 保留上游的新内容，再把 `kFontSmall` 改回 11 |
 
 **光标修复的原因**：Chromium 对刚输入、还没排版的字母答“没有排版”（`TS_E_NOLAYOUT`），排好版后再通知布局变化。上游这时改用整个组合串的矩形代替光标，而 Chromium 给的这个矩形只有第一个字母，于是每按一键，候选框先跳到串首、再回到光标处。补丁的做法是：光标在串首之后、答案又来自这个替代矩形时，判定为还没排版（`unlaid_composition_start`）。这时不把它记作光标，已显示的候选框留在原处；还没显示时继续等首次排版，超时仍按暂定位置显示。等布局变化后再移动。
 
@@ -120,7 +120,28 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 | AI 推荐项选中时 | 深蓝到深紫 `#3C2A76` 的渐变，星星浅色 | 浅蓝到浅紫 `#D6C6FB` 的渐变，星星深蓝到深紫 |
 | AI 推荐项未选中时 | 同一渐变的 40% | 同一渐变的 40% |
 
-**小字号**：设置里“字号”的“小”是 10 pt（上游 12 pt），中、大不变（14、17 pt）。
+**小字号**：设置里“字号”的“小”是 11 pt（上游 12 pt），中、大不变（14、17 pt）。
+
+### 以后调整配色
+
+颜色写在代码里，配置文件改不了，改完要构建（约 20 分钟）。位置：`ui/src/candidate_window.cc` 的 `immersive_dark_highlight`（深色外观）和 `immersive_light_highlight`（浅色外观）。每个颜色写作 `{红, 绿, 蓝, 不透明度}`，取值都是 0–255：
+
+| 字段 | 含义 |
+|---|---|
+| `hilited_back` | 选中项底色 |
+| `hilited_text` | 选中项文字 |
+| `glass.on_highlight_secondary` | 选中项上的序号、注释 |
+| `glass.recommend_from`、`glass.recommend_to` | AI 推荐项选中时的渐变：起点、终点 |
+| `glass.wash_opacity` | 未选中的 AI 推荐项底色：同一渐变的不透明度（0–1） |
+| `glass.star_selected_from`、`glass.star_selected_to` | 选中的 AI 推荐项上的星星 |
+| `glass.glow_selected` | 星星的光晕（只有深色外观改了，浅色用上游的） |
+
+补丁没改的颜色，例如未选中项的文字、窗口底色、边框，在上游 `ui/src/candidate_glass.cc` 的 `glass_colors` 和 `glass_theme` 里。要改时不动上游文件，在上面两个函数里加一行同名字段，例如 `t.text = {...};`，变基时就不会冲突。改完提交到 `runas-other-user`，再运行 `fork\sync.bat` 构建、安装。
+
+### 字号在哪里设
+
+- **实际用的字号**：配置文件 `%USERPROFILE%\zhiyi\default.json` 里 `style` 下的 `font_point`（单位 pt，现在是 11）。不用构建：在设置里改字号、点「应用」，设置程序经 server 保存，立即生效；直接改文件后，右键任务栏上的知意图标选“退出”，下次打字时 server 按新配置重新启动。
+- **设置里“小、中、大”各是几号**：`settings/lists_view_model.h`（新版设置窗口）和 `settings/editor_general_panel.cc`（旧版 Win32 面板）各有一组 `kFontSmall`、`kFontMedium`、`kFontLarge`，两处要一起改，改完要构建。现在是 11、14、17 pt。设置里显示哪一档：不大于“小”显示“小”，不小于“大”显示“大”，其余显示“中”。
 
 ## 已知的副作用（不影响安全）
 
