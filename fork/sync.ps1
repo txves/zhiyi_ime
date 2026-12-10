@@ -2,12 +2,14 @@
 # 用法（仓库任意目录）：
 #   powershell -ExecutionPolicy Bypass -File fork\sync.ps1          # 同步并触发 CI 构建
 #   powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait    # 另外等构建完成并下载安装程序
-#   参数：-NoBuild 不触发构建；-Force 上游无新提交时也重新推送/构建；-Out 安装程序下载目录
+#   powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -RunId <运行编号>  # 只下载、核验某次已有的构建
+#   参数：-NoBuild 不触发构建；-Force 上游无新提交时也重新推送/构建；-Out 安装程序下载目录（默认 fork\out）
 # 兼容 Windows PowerShell 5.1（文件需带 UTF-8 BOM）。脚本启动时已整体解析，变基改写本文件不影响运行。
 param(
     [string]$Branch = 'runas-other-user',
     [string]$UpstreamUrl = 'https://github.com/dd1000001000/zhiyi_ime.git',
     [string]$Out = '',
+    [string]$RunId = '',
     [switch]$NoBuild,
     [switch]$Wait,
     [switch]$Force
@@ -24,17 +26,126 @@ function Out1([string]$exe, [string[]]$argv) {
     if ($LASTEXITCODE -ne 0) { throw "$exe $($argv -join ' ') 失败（退出码 $LASTEXITCODE）" }
     return ($r | Out-String).Trim()
 }
-# gh 调用：网络偶发断开（EOF、TLS 超时）时重试 3 次
+# gh 调用：网络偶发断开（EOF、TLS 超时）时最多试 6 次，间隔逐次加长
 function GhRetry([string[]]$argv) {
     for ($i = 1; ; $i++) {
         $r = & gh @argv
         if ($LASTEXITCODE -eq 0) { return ($r | Out-String).Trim() }
-        if ($i -ge 3) { throw "gh $($argv -join ' ') 失败（退出码 $LASTEXITCODE）" }
-        Start-Sleep -Seconds 5
+        if ($i -ge 6) { throw "gh $($argv -join ' ') 失败（退出码 $LASTEXITCODE）" }
+        Start-Sleep -Seconds (5 * $i)
     }
 }
 
+# fork 仓库（origin）的 owner/name，供 gh 使用
+function Get-ForkRepo {
+    $url = Out1 git @('remote', 'get-url', 'origin')
+    if ($url -notmatch 'github\.com[:/](.+?/.+?)(\.git)?$') { throw "无法识别 origin：$url" }
+    return $Matches[1]
+}
+
+# 等构建结束，分段并行下载安装程序产物并解压到 $Out，再按上游 verify 作业的参数核验校验和与构建来源证明
+function Save-Build([string]$runId, [string]$repo) {
+    # 轮询而不用 gh run watch：网络断开时 watch 会中途退出
+    while ($true) {
+        $info = GhRetry @('run', 'view', $runId, '-R', $repo, '--json', 'status,conclusion,headSha,headBranch,url') |
+            ConvertFrom-Json
+        if ($info.status -eq 'completed') { break }
+        Write-Host "构建进行中（$($info.status)）：$($info.url)"
+        Start-Sleep -Seconds 60
+    }
+    if ($info.conclusion -ne 'success') { Write-Host "构建结论：$($info.conclusion)，仍尝试下载已上传的产物。" -ForegroundColor Yellow }
+    $art = (GhRetry @('api', "repos/$repo/actions/runs/$runId/artifacts") | ConvertFrom-Json).artifacts |
+        Where-Object { $_.name -eq 'zhiyi-windows-release' } | Select-Object -First 1
+    if (-not $art) { throw "运行 $runId 没有 zhiyi-windows-release 产物。" }
+
+    # 产物存在 Azure Blob 上，按连接限速（实测单连接约 40 KiB/s，32 连接约 1.2 MiB/s）；gh run download
+    # 只用单连接且不能续传。故切成 4 MiB 的段，最多 32 个连接并行下载；完整的段保留，中断后重新运行
+    # 只补缺的段。
+    # 用系统自带的 curl/tar（Git Bash 的同名程序可能排在 PATH 前面，且其 tar 不认 C: 路径）。
+    $curl = "$env:SystemRoot\System32\curl.exe"
+    $parts = "$Out.parts"
+    New-Item -ItemType Directory -Force $parts | Out-Null
+    $seg = 4MB; $total = [int64]$art.size_in_bytes; $count = [int][math]::Ceiling($total / $seg)
+    $partPath = { param($k) Join-Path $parts ('{0:D4}' -f $k) }
+    $partLen = { param($k) [math]::Min([int64]$seg, $total - [int64]$k * $seg) }
+    $missing = { @(0..($count - 1) | Where-Object { $f = & $partPath $_
+                   -not ((Test-Path $f) -and (Get-Item $f).Length -eq (& $partLen $_)) }) }
+    # 取签名下载链接（API 返回 302 的 Location，约 10 分钟过期）
+    $getLink = {
+        foreach ($i in 1..6) {
+            $token = (& gh auth token | Out-String).Trim()
+            $l = & $curl -s -o NUL -w '%{redirect_url}' --max-time 60 -H "Authorization: Bearer $token" `
+                "https://api.github.com/repos/$repo/actions/artifacts/$($art.id)/zip"
+            if ($l) { return $l }
+            Start-Sleep -Seconds (5 * $i)
+        }
+        throw '取不到产物下载链接，稍后重新运行即可。'
+    }
+    # 等到运行中的 curl 不多于 $n 个；每分钟报告一次进度（按完成的段数：写入中的文件，
+    # 目录里记录的大小不会及时更新）。用点号调用，以便更新 $shown
+    $waitBelow = {
+        param($n)
+        while (@($procs | Where-Object { -not $_.HasExited }).Count -gt $n) {
+            Start-Sleep -Seconds 1
+            if (((Get-Date) - $shown).TotalSeconds -ge 60) {
+                Write-Host ('已完成 {0}/{1} 段' -f ($count - (& $missing).Count), $count); $shown = Get-Date
+            }
+        }
+    }
+    $linkAt = [datetime]::MinValue; $shown = Get-Date
+    for ($round = 1; $round -le 5; $round++) {
+        $todo = & $missing
+        if ($todo.Count -eq 0) { break }
+        # 每段一个独立的 curl 进程（curl --parallel 实测并不并行）。用 Process.Start 而非 Start-Process：
+        # 后者返回的对象不持有进程句柄，进程退出后再查询会“拒绝访问”。
+        $procs = @()
+        foreach ($k in $todo) {
+            . $waitBelow 31
+            # 链接用满 5 分钟就换新的；已开始的传输不受过期影响
+            if ((Get-Date) - $linkAt -gt [timespan]::FromMinutes(5)) { $link = & $getLink; $linkAt = Get-Date }
+            $a = [int64]$k * $seg
+            $psi = New-Object Diagnostics.ProcessStartInfo $curl, `
+                "-s --fail --max-time 600 -r $a-$($a + (& $partLen $k) - 1) -o `"$(& $partPath $k)`" `"$link`""
+            $psi.UseShellExecute = $false
+            $procs += [Diagnostics.Process]::Start($psi)
+        }
+        . $waitBelow 0
+        $left = (& $missing).Count
+        Write-Host ('第 {0} 轮结束：已完成 {1}/{2} 段' -f $round, ($count - $left), $count)
+    }
+    if ((& $missing).Count -ne 0) { throw '下载未完成，重新运行即可只补缺的段。' }
+    $zip = "$Out.zip"
+    $stream = [IO.File]::Create($zip)
+    try { foreach ($k in 0..($count - 1)) { $in = [IO.File]::OpenRead((& $partPath $k)); $in.CopyTo($stream); $in.Close() } }
+    finally { $stream.Close() }
+    Remove-Item -Recurse -Force $parts
+    if (Test-Path $Out) { Remove-Item -Recurse -Force $Out }
+    New-Item -ItemType Directory -Force $Out | Out-Null
+    Run "$env:SystemRoot\System32\tar.exe" @('-xf', $zip, '-C', $Out)
+    Remove-Item $zip
+
+    # 校验和（SHA256SUMS 为 sha256sum 格式）
+    foreach ($line in Get-Content (Join-Path $Out 'SHA256SUMS')) {
+        if ($line -notmatch '^([0-9a-fA-F]{64})\s+\*?(.+)$') { continue }
+        $actual = (Get-FileHash (Join-Path $Out $Matches[2]) -Algorithm SHA256).Hash
+        if ($actual -ne $Matches[1].ToUpperInvariant()) { throw "校验和不符：$($Matches[2])" }
+    }
+    # 构建来源证明：必须由本 fork 的 release-installer.yml、在 GitHub 托管的 runner 上、从这次运行的提交构建
+    foreach ($f in Get-ChildItem $Out -File) {
+        $null = GhRetry @('attestation', 'verify', $f.FullName, '--repo', $repo,
+                          '--signer-workflow', "$repo/.github/workflows/release-installer.yml",
+                          '--source-digest', $info.headSha, '--source-ref', "refs/heads/$($info.headBranch)",
+                          '--deny-self-hosted-runners')
+        Write-Host "校验和与构建来源证明核验通过：$($f.Name)"
+    }
+    Get-ChildItem $Out -Filter '*setup.exe' | ForEach-Object { Write-Host "安装程序：$($_.FullName)（源码提交 $($info.headSha)）" }
+}
+
 Set-Location (Out1 git @('rev-parse', '--show-toplevel'))
+if (-not $Out) { $Out = 'fork\out' }  # fork/.gitignore 已忽略
+# 解析为绝对路径：下载时用到的 .NET 文件函数不认 PowerShell 的当前目录
+$Out = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
+if ($RunId) { Save-Build $RunId (Get-ForkRepo); exit 0 }
 $gitDir = Out1 git @('rev-parse', '--git-dir')
 if ((Test-Path "$gitDir/rebase-merge") -or (Test-Path "$gitDir/rebase-apply")) {
     throw '有未完成的变基：解决冲突后 git add <文件>; git rebase --continue，完成后再运行本脚本。'
@@ -114,10 +225,7 @@ Run git @('push', '--force-with-lease', 'origin', $Branch)
 if ($NoBuild) { exit 0 }
 
 # 6. 在 fork 的 CI 上构建安装程序（上游 release-installer.yml 的手动运行：只构建，不发布）
-# fork 仓库（origin）的 owner/name，供 gh 使用
-$originUrl = Out1 git @('remote', 'get-url', 'origin')
-if ($originUrl -notmatch 'github\.com[:/](.+?/.+?)(\.git)?$') { throw "无法识别 origin：$originUrl" }
-$repo = $Matches[1]
+$repo = Get-ForkRepo
 # 新 fork 的工作流默认停用，须先在 Actions 页面手动启用一次（GitHub 没有对应的公开 API）
 $workflows = GhRetry @('api', "repos/$repo/actions/workflows", '--jq', '.workflows[].path')
 if ($workflows -notmatch 'release-installer\.yml') {
@@ -138,15 +246,7 @@ for ($i = 0; $i -lt 30 -and -not $run; $i++) {
 if (-not $run) { throw '已触发构建，但未找到对应的运行记录，请到 GitHub Actions 页面查看。' }
 Write-Host "构建已开始：$($run.url)"
 if (-not $Wait) {
-    Write-Host "构建完成后下载：gh run download $($run.databaseId) -R $repo -n zhiyi-windows-release -D <目录>"
+    Write-Host "构建完成后下载并核验：powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -RunId $($run.databaseId)"
     exit 0
 }
-& gh run watch $run.databaseId -R $repo --exit-status --interval 60
-if ($LASTEXITCODE -ne 0) {
-    # 构建之后的证明/校验作业可能因 fork 权限失败，只要安装程序产物已上传就继续下载
-    Write-Host '工作流未全部成功，尝试下载已上传的安装程序……' -ForegroundColor Yellow
-}
-if (-not $Out) { $Out = Join-Path (Get-Location) 'fork/out' }  # fork/.gitignore 已忽略
-if (Test-Path $Out) { Remove-Item -Recurse -Force $Out }
-$null = GhRetry @('run', 'download', $run.databaseId, '-R', $repo, '-n', 'zhiyi-windows-release', '-D', $Out)
-Get-ChildItem $Out -Filter '*setup.exe' | ForEach-Object { Write-Host "安装程序：$($_.FullName)" }
+Save-Build $run.databaseId $repo
