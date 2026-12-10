@@ -1,9 +1,10 @@
 # fork 补丁：runas 其他用户的程序中使用知意输入法
 
-分支 `runas-other-user` = 上游 `main` + 两个提交：
+分支 `runas-other-user` = 上游 `main` + 以下提交：
 
 1. **工具提交**：本目录 `fork/`（说明、同步脚本、自检程序），全是新文件，不会与上游冲突。它排在前面，所以变基冲突时这些文件仍在工作区里；
-2. **补丁提交**：只改 `shared/include/cxxime/server_launcher.h` 一处。
+2. **补丁提交**：只改 `shared/include/cxxime/server_launcher.h` 一处；
+3. 之后可能还有只改 `fork/` 的文档提交，同样不会冲突。
 
 fork 的 `main` 不做改动，安装和构建都用 `runas-other-user` 分支。
 
@@ -26,7 +27,8 @@ fork 的 `main` 不做改动，安装和构建都用 `runas-other-user` 分支�
 
 ## 使用
 
-1. 安装本分支构建出的安装程序（见下节；也可以从 Actions 页面下载 `zhiyi-windows-release` 产物）。
+1. 安装本分支构建出的安装程序（见下节；也可以从 Actions 页面下载 `zhiyi-windows-release` 产物）。构建用的是上游原样的 `release-installer.yml`：公开工具链（`scripts/toolchain.lock.json`）、依赖哈希锁定，产物带构建来源证明，并在第二台干净的 runner 上校验过。下载后可以自行核对：
+   `gh attestation verify <文件> --repo txves/zhiyi_ime --signer-workflow txves/zhiyi_ime/.github/workflows/release-installer.yml`
 2. 本用户照常使用。在 `runas /user:private /savecred xxx.exe` 启动的程序里切到知意时，输入法会自动以 private 拉起它自己的 server。首次启动要加载模型，需要稍等几秒；也可以先手动启动：
    `runas /user:private /savecred "<安装目录>\zhiyi-server.exe"`。
 3. 如果在 xxx.exe 里切不到知意，就以 private 身份打开 Windows 的“语言和区域”设置，把知意加入 private 的输入法列表。
@@ -57,6 +59,6 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 
 ## 已知的副作用（不影响安全）
 
-- 本用户运行安装/升级程序时，如果 private 的 server 还在运行，安装程序先请它退出；超过 5 秒还没退出就会被强制结束，未保存的学习数据可能丢失。升级前在 private 的程序里不用知意即可。
+- 本用户运行安装/升级程序时，如果 private 的 server 还在运行，安装程序先请它退出；超过 5 秒还没退出就会被强制结束，未保存的学习数据可能丢失。升级前在 private 的程序（xxx.exe）里切到知意，右键任务栏上的知意图标选“退出”：这个命令走 private 自己的管道，private 的 server 会保存后退出。
 - 本用户在设置里迁移数据文件夹或恢复备份时，会请同一桌面上所有知意 server 保存后退出，private 的也包括在内。下次在 private 的程序里切到知意时会自动重新拉起。
 - 设置里的“更新”提示指向上游官方版本。装官方版会覆盖补丁，所以应改为运行上面的同步脚本，再安装它构建出的版本。
