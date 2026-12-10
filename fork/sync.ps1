@@ -60,7 +60,8 @@ function Save-Build([string]$runId, [string]$repo) {
 
     # 产物存在 Azure Blob 上，按连接限速（实测单连接约 40 KiB/s，32 连接约 1.2 MiB/s）；gh run download
     # 只用单连接且不能续传。故切成 4 MiB 的段，最多 32 个连接并行下载；完整的段保留，中断后重新运行
-    # 只补缺的段。
+    # 只补缺的段。各连接快慢悬殊（实测 30–980 KiB/s），偶有连接中途停住不动：低于 32 KiB/s 持续 15 秒
+    # 就断开重连（--retry 从头重下这一段），免得一个卡住的连接拖住整轮。
     # 用系统自带的 curl/tar（Git Bash 的同名程序可能排在 PATH 前面，且其 tar 不认 C: 路径）。
     $curl = "$env:SystemRoot\System32\curl.exe"
     $parts = "$Out.parts"
@@ -105,7 +106,7 @@ function Save-Build([string]$runId, [string]$repo) {
             if ((Get-Date) - $linkAt -gt [timespan]::FromMinutes(5)) { $link = & $getLink; $linkAt = Get-Date }
             $a = [int64]$k * $seg
             $psi = New-Object Diagnostics.ProcessStartInfo $curl, `
-                "-s --fail --max-time 600 -r $a-$($a + (& $partLen $k) - 1) -o `"$(& $partPath $k)`" `"$link`""
+                "-s --fail --max-time 600 --speed-limit 32768 --speed-time 15 --retry 5 --retry-delay 1 -r $a-$($a + (& $partLen $k) - 1) -o `"$(& $partPath $k)`" `"$link`""
             $psi.UseShellExecute = $false
             $procs += [Diagnostics.Process]::Start($psi)
         }
