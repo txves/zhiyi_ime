@@ -81,9 +81,26 @@ Color blend_color(const Color& source, const Color& target, int target_percent) 
     };
 }
 
+// [fork: runas-other-user] 内置深色外观的选中项：上游是浅蓝底、深色字，这里改为深蓝底、浅色字，
+// AI 推荐项选中时是深蓝到深紫的渐变。只改候选框（语音浮窗等仍用 glass_theme 的原色），浅色外观不变。
+Theme immersive_dark_highlight(Theme t) {
+    t.hilited_back = {26, 54, 110, 255};                 // 选中项底色 #1A366E
+    t.hilited_text = {242, 246, 255, 255};               // 选中项文字
+    t.glass.on_highlight_secondary = {210, 222, 245, 215};  // 选中项上的序号、注释
+    t.glass.recommend_from = {26, 54, 110, 255};         // 推荐项选中时的渐变，起点同选中项底色
+    t.glass.recommend_to = {60, 42, 118, 255};           // 终点深紫 #3C2A76
+    t.glass.wash_opacity = 0.40f;  // 未选中推荐项的底：同一渐变的 40%（颜色深了，上游的 10% 看不出来）
+    t.glass.star_selected_from = {161, 196, 247, 255};   // 选中推荐项上的星星：浅蓝到浅紫
+    t.glass.star_selected_to = {198, 179, 250, 255};
+    t.glass.glow_selected = {198, 179, 250, 50};         // 星星的光晕：浅紫约 20%（白色在深底上太亮）
+    return t;
+}
+
 Theme theme_for_rendering(const Theme& configured, bool high_contrast) {
     if (!high_contrast) {
-        return configured;
+        // [fork: runas-other-user] 只换内置深色外观（皮肤的 glass_style 为 false，不受影响）
+        return configured.glass_style && configured.dark ? immersive_dark_highlight(configured)
+                                                         : configured;
     }
     Theme result = configured;
     result.background = system_color(COLOR_WINDOW);
