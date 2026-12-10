@@ -31,17 +31,25 @@ fork 的 `main` 不做改动，安装和构建都用 `runas-other-user` 分支�
    `gh attestation verify <文件> --repo txves/zhiyi_ime --signer-workflow txves/zhiyi_ime/.github/workflows/release-installer.yml`
 2. 本用户照常使用。在 `runas /user:private /savecred xxx.exe` 启动的程序里切到知意时，输入法会自动以 private 拉起它自己的 server。首次启动要加载模型，需要稍等几秒；也可以先手动启动：
    `runas /user:private /savecred "<安装目录>\zhiyi-server.exe"`。
-3. 如果在 xxx.exe 里切不到知意，就以 private 身份打开 Windows 的“语言和区域”设置，把知意加入 private 的输入法列表。
+3. 如果在 xxx.exe 里切不到知意，说明 private 的输入法列表里没有它。Windows 的“设置”程序不能用 runas 打开，改用 PowerShell：先运行 `runas /user:private /savecred powershell`，在打开的窗口里执行（`0804:{CLSID}{配置 GUID}` 是知意的输入法标识，取自 `shared/include/cxxime/text_service_profile.h`）：
+   ```powershell
+   $l = Get-WinUserLanguageList
+   ($l | Where-Object LanguageTag -eq 'zh-Hans-CN').InputMethodTips.Add('0804:{4EAC2DF0-F298-453E-BD4A-B4B3D3579718}{3EF70CBB-AA69-4CBC-B42F-DA5B90FC96F5}')
+   Set-WinUserLanguageList $l -Force
+   ```
+   private 的语言列表里没有“中文(简体，中国)”时，先 `$l.Add('zh-Hans-CN')` 再执行上面第二行。
 
 private 的词库、学习数据、设置放在 private 自己的用户目录下，与本用户的相互独立。
 
 ## 上游更新后重新应用
 
-在仓库里运行（需要 git、gh 已登录；有 g++ 时会多做一次本地运行自检）：
+在资源管理器里双击 `fork\sync.bat`（需要 git、gh 已登录；有 g++ 时会多做一次本地运行自检），结束后窗口保留，便于查看结果。等价的命令行：
 
 ```
 powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 ```
+
+不要直接双击 `sync.ps1`：不带 `-Wait` 只触发构建，而且窗口在结束时立即关闭，看不到结果。
 
 脚本依次完成以下步骤：
 
@@ -59,6 +67,8 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 - 去掉 `-Wait`：只触发构建，不等待和下载；
 - `-NoBuild`：不触发构建；
 - `fork\sync.ps1 -RunId <运行编号>`：不同步，只下载并核验某次已有的构建（编号见 Actions 页面的网址）。
+
+下载经过的域名（gh 和 curl 都按环境变量 `HTTPS_PROXY` 走代理，可按域名分流）：`api.github.com` 取下载链接，产物本身在 Azure Blob 上，域名形如 `productionresultssa<数字>.blob.core.windows.net`（这次是 `productionresultssa30`，数字不固定，规则请用关键字 `productionresultssa` 或后缀 `blob.core.windows.net`）。
 
 变基如果冲突，只可能在 `server_launcher.h` 的那一处：保留上游的新内容，再把 `kServerInstanceMutex` 的定义换回补丁版本，然后执行 `git add`、`git rebase --continue`，再重新运行脚本。脚本已开启 `rerere`，同样的冲突第二次会自动解决。
 

@@ -1,5 +1,5 @@
 ﻿# [fork: runas-other-user] 上游更新后重新应用补丁：变基、自检、推送，并在 fork 的 CI 上构建安装程序。
-# 用法（仓库任意目录）：
+# 用法（从任意目录运行均可；双击请用同目录的 sync.bat，它带 -Wait 运行并在结束后保留窗口）：
 #   powershell -ExecutionPolicy Bypass -File fork\sync.ps1          # 同步并触发 CI 构建
 #   powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait    # 另外等构建完成并下载安装程序
 #   powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -RunId <运行编号>  # 只下载、核验某次已有的构建
@@ -141,6 +141,7 @@ function Save-Build([string]$runId, [string]$repo) {
     Get-ChildItem $Out -Filter '*setup.exe' | ForEach-Object { Write-Host "安装程序：$($_.FullName)（源码提交 $($info.headSha)）" }
 }
 
+Set-Location $PSScriptRoot  # 双击或从任意目录运行时，先进入脚本所在的仓库
 Set-Location (Out1 git @('rev-parse', '--show-toplevel'))
 if (-not $Out) { $Out = 'fork\out' }  # fork/.gitignore 已忽略
 # 解析为绝对路径：下载时用到的 .NET 文件函数不认 PowerShell 的当前目录
