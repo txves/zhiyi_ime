@@ -223,6 +223,12 @@ if ($gxx) {
 
 # 5. 推送补丁分支（只覆盖本脚本上次推送的状态）
 Run git @('push', '--force-with-lease', 'origin', $Branch)
+# 补齐构建依赖的备份（上游换了模型等依赖时只下载、上传新的），上游消失后仍能构建，见 mirror_deps.ps1。
+# 失败不影响本次构建，下次同步时会再补
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'mirror_deps.ps1')
+if ($LASTEXITCODE -ne 0) {
+    Write-Host '依赖备份未完成（不影响本次构建），可稍后单独运行 fork\mirror_deps.ps1 补齐。' -ForegroundColor Yellow
+}
 if ($NoBuild) { exit 0 }
 
 # 6. 在 fork 的 CI 上构建安装程序（上游 release-installer.yml 的手动运行：只构建，不发布）
