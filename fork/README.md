@@ -27,7 +27,7 @@ fork 的 `main` 不做改动，安装和构建都用 `runas-other-user` 分支�
 
 ## 使用
 
-1. 安装本分支构建出的安装程序（见下节；也可以从 Actions 页面下载 `zhiyi-windows-release` 产物）。构建用的是上游原样的 `release-installer.yml`：公开工具链（`scripts/toolchain.lock.json`）、依赖哈希锁定，产物带构建来源证明，并在第二台干净的 runner 上校验过。下载后可以自行核对：
+1. 安装本分支构建出的安装程序（见下节；也可以从 Actions 页面下载 `zhiyi-windows-release` 产物，但浏览器单连接只有几十 KiB/s，建议用 `fork\sync.ps1 -RunId <运行编号>`）。构建用的是上游原样的 `release-installer.yml`：公开工具链（`scripts/toolchain.lock.json`）、依赖哈希锁定，产物带构建来源证明，并在第二台干净的 runner 上校验过。下载后可以自行核对：
    `gh attestation verify <文件> --repo txves/zhiyi_ime --signer-workflow txves/zhiyi_ime/.github/workflows/release-installer.yml`
 2. 本用户照常使用。在 `runas /user:private /savecred xxx.exe` 启动的程序里切到知意时，输入法会自动以 private 拉起它自己的 server。首次启动要加载模型，需要稍等几秒；也可以先手动启动：
    `runas /user:private /savecred "<安装目录>\zhiyi-server.exe"`。
@@ -51,9 +51,14 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 4. 自检：补丁定义还在，上游没有绕开常量另写会话级名字，模拟跨用户的运行测试通过；
 5. 推送分支；
 6. 在 fork 的 CI 上运行上游的 `release-installer.yml`（手动运行只构建、不发布）；
-7. 等构建完成后，把安装程序下载到 `fork/out/`。
+7. 等构建完成，分 4 MiB 一段、32 个连接并行下载产物（中断后重新运行只补缺的段），解压到 `fork/out/`；
+8. 用与上游 verify 作业相同的参数，在本机核验每个文件的校验和与构建来源证明。
 
-去掉 `-Wait` 则只触发构建，不等待和下载；`-NoBuild` 不触发构建。
+其他用法：
+
+- 去掉 `-Wait`：只触发构建，不等待和下载；
+- `-NoBuild`：不触发构建；
+- `fork\sync.ps1 -RunId <运行编号>`：不同步，只下载并核验某次已有的构建（编号见 Actions 页面的网址）。
 
 变基如果冲突，只可能在 `server_launcher.h` 的那一处：保留上游的新内容，再把 `kServerInstanceMutex` 的定义换回补丁版本，然后执行 `git add`、`git rebase --continue`，再重新运行脚本。脚本已开启 `rerere`，同样的冲突第二次会自动解决。
 
