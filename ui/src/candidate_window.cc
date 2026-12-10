@@ -81,8 +81,8 @@ Color blend_color(const Color& source, const Color& target, int target_percent) 
     };
 }
 
-// [fork: runas-other-user] 内置深色外观的选中项：上游是浅蓝底、深色字，这里改为深蓝底、浅色字，
-// AI 推荐项选中时是深蓝到深紫的渐变。只改候选框（语音浮窗等仍用 glass_theme 的原色），浅色外观不变。
+// [fork: runas-other-user] 内置外观的选中项与上游相反：深色外观改为深蓝底、浅色字，浅色外观改为
+// 浅蓝底、深色字；AI 推荐项选中时是同色调的蓝到紫渐变。只改候选框（语音浮窗等仍用 glass_theme 的原色）。
 Theme immersive_dark_highlight(Theme t) {
     t.hilited_back = {26, 54, 110, 255};                 // 选中项底色 #1A366E
     t.hilited_text = {242, 246, 255, 255};               // 选中项文字
@@ -96,11 +96,25 @@ Theme immersive_dark_highlight(Theme t) {
     return t;
 }
 
+// 浅色外观：上游是蓝底 #1363D8、白字
+Theme immersive_light_highlight(Theme t) {
+    t.hilited_back = {184, 207, 248, 255};               // 选中项底色：浅蓝 #B8CFF8
+    t.hilited_text = {11, 26, 51, 255};                  // 选中项文字：深蓝黑 #0B1A33
+    t.glass.on_highlight_secondary = {11, 26, 51, 194};  // 选中项上的序号、注释：同色约 76%
+    t.glass.recommend_from = {184, 207, 248, 255};       // 推荐项选中时的渐变，起点同选中项底色
+    t.glass.recommend_to = {214, 198, 251, 255};         // 终点浅紫 #D6C6FB
+    t.glass.wash_opacity = 0.40f;  // 未选中推荐项的底：同一渐变的 40%，深浅约等于上游 10% 的深色渐变
+    t.glass.star_selected_from = {36, 89, 201, 255};     // 选中推荐项上的星星：深蓝到深紫（上游白色）
+    t.glass.star_selected_to = {106, 63, 214, 255};
+    return t;
+}
+
 Theme theme_for_rendering(const Theme& configured, bool high_contrast) {
     if (!high_contrast) {
-        // [fork: runas-other-user] 只换内置深色外观（皮肤的 glass_style 为 false，不受影响）
-        return configured.glass_style && configured.dark ? immersive_dark_highlight(configured)
-                                                         : configured;
+        // [fork: runas-other-user] 只换内置外观（皮肤的 glass_style 为 false，不受影响）
+        if (!configured.glass_style) return configured;
+        return configured.dark ? immersive_dark_highlight(configured)
+                               : immersive_light_highlight(configured);
     }
     Theme result = configured;
     result.background = system_color(COLOR_WINDOW);
