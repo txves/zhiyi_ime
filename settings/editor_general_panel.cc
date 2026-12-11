@@ -105,9 +105,10 @@ constexpr int kFuzzyGroupRow[] = {0, 1, 2, 3, 0, 1, 2, 4, 5, 3};
 constexpr int kFuzzyGroupCount = 10;
 constexpr int kFuzzyRowCount = 6;
 
-constexpr int kFontSmall = 11;  // [fork: runas-other-user] 小字号：上游 12（同 lists_view_model.h）
-constexpr int kFontMedium = 14;
-constexpr int kFontLarge = 17;
+// [fork: runas-other-user] 大中小字号改为 10 / 11 / 12 pt（上游 12 / 14 / 17，同 lists_view_model.h）
+constexpr int kFontSmall = 10;
+constexpr int kFontMedium = 11;
+constexpr int kFontLarge = 12;
 constexpr int kMinPageSize = 3;
 constexpr int kMaxPageSize = 10;
 

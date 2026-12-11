@@ -61,9 +61,10 @@ nlohmann::json value(const Config& config, const std::string& path);
 bool enabled(const Config& config, const std::string& path);
 general::SetError set(Config& config, const std::string& path, const nlohmann::json& value);
 
-inline constexpr int kFontSmall = 11;  // [fork: runas-other-user] 小字号：上游 12
-inline constexpr int kFontMedium = 14;
-inline constexpr int kFontLarge = 17;
+// [fork: runas-other-user] 大中小字号改为 10 / 11 / 12 pt（上游 12 / 14 / 17）
+inline constexpr int kFontSmall = 10;
+inline constexpr int kFontMedium = 11;
+inline constexpr int kFontLarge = 12;
 inline constexpr int kMinPageSize = 3;
 inline constexpr int kMaxPageSize = 10;
 
