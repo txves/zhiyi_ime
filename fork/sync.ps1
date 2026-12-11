@@ -163,7 +163,10 @@ Run git @('fetch', 'origin')
 
 $remoteBranch = "origin/$Branch"
 & git merge-base --is-ancestor upstream/main $remoteBranch
-if ($LASTEXITCODE -eq 0 -and -not $Force) {
+$based = $LASTEXITCODE -eq 0
+# 本地分支有没推送的提交（新补丁）时也要推送、构建
+$pushed = (& git rev-parse $Branch) -eq (& git rev-parse $remoteBranch)
+if ($based -and $pushed -and -not $Force) {
     Write-Host "$remoteBranch 已基于最新的 upstream/main，无需同步（-Force 可强制重新构建）。"
     exit 0
 }
