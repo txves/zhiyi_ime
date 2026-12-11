@@ -3041,6 +3041,19 @@ std::vector<PinyinTranslator::ShuangpinBridgeReading> PinyinTranslator::shuangpi
                         std::make_move_iterator(spelled.end()));
     };
 
+    // [fork: runas-other-user] 双拼不混简拼（上游按声母混查，自然码 ty 会冒出 他 天 头 通用 同意）：
+    // 只在前面的键全部两两成音节、最后一个键单独（只打了声母，如 veuivgjuhbx）时桥接，读法只有
+    // “各音节 + 末尾声母”一种；其余（ty、中间有键落单、全是声母）都不桥接，按双拼原样出。
+    // 下面上游的分段与全声母两段因此不再走到。
+    bool trailing_initial = n % 2 == 1 && !alone[n - 1].empty();
+    for (std::size_t i = 0; trailing_initial && i + 1 < n; i += 2) trailing_initial = !pair[i].empty();
+    if (!trailing_initial) return readings;  // 空：bridge_translate 不接管
+    std::vector<std::size_t> fork_ends;      // 各音节的结尾 2, 4, …，再加末尾单键 n
+    for (std::size_t i = 2; i < n; i += 2) fork_ends.push_back(i);
+    fork_ends.push_back(n);
+    spell(fork_ends);
+    return readings;
+
     if (fewest[0] > 0) {
         // The segmentations with the fewest keys alone (pairs tried first).
         std::vector<std::vector<std::size_t>> segmentations;
