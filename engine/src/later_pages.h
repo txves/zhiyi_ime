@@ -67,6 +67,12 @@ inline bool reads_part(const CandidateEntry& entry, std::size_t input_bytes) {
     return action && action->consumed_input_bytes < input_bytes;
 }
 
+// [fork: runas-other-user] 长句：拼音组出来（含中英混输带汉字的）、读完整个输入、4 个字以上的整句
+// （学过的、手动排过的不算）。它只留在第一页（前 3 个，另加混输的 1 个）：后面的页不收（PagingAdmission::admit），
+// 第一页多出的直接丢掉（engine.cc move_extra_sentences_back），双拼桥接最多给 8 个（shuangpin_bridge.cc
+// bridge_translate）。往后翻到的整句几乎不会对，留着只会把候选框撑长。
+bool is_fork_long_sentence(const CandidateEntry& entry, std::size_t input_bytes);
+
 // The entries a first page's model and plugins do not rank (user, 2026-12-08): the extension words past the
 // first kLeadingExtensionWords (`extensions_before` of them counted already; `shown`, if given: entries not
 // counted, shown already), then the rare characters, taken out of `entries` in order. The translator lists

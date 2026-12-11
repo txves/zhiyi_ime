@@ -18,6 +18,7 @@
 #include <cxxime/pinyin_resource.h>
 #include <cxxime/query_budget.h>
 
+#include "later_pages.h"  // [fork: runas-other-user] is_fork_long_sentence
 #include "pinyin_translator_internal.h"
 
 namespace cxxime {
@@ -399,7 +400,17 @@ bool PinyinTranslator::bridge_translate(const TranslationRequest& request, Trans
     }
     std::vector<CandidateEntry> merged;
     std::unordered_set<std::string> seen_wholes;
+    // [fork: runas-other-user] 长句（later_pages.h is_fork_long_sentence）最多 8 个，多的不要。第一页取前 10 个
+    // 给模型挑，整句排在词前面；桥接的整句常超过 10 个，10 个位置全是长句，第一页只留 3 个长句后就没有词可补
+    // （vegewftimksih 只剩 3 个候选）。留 2 个位置给词，第一页和不走桥接时一样：3 个长句 + 2 个词。
+    // 多出的长句本来也不显示（第一页丢掉、后面的页不收）。
+    constexpr std::size_t kForkBridgeLongSentences = kLeadingFullSpanCandidateCount - 2;
+    std::size_t fork_long_sentences = 0;
     const auto add_whole = [&](CandidateEntry& entry) {
+        if (seen_wholes.count(entry.candidate.text) == 0 && is_fork_long_sentence(entry, whole) &&
+            ++fork_long_sentences > kForkBridgeLongSentences) {
+            return false;  // [fork: runas-other-user] 见上
+        }
         if (!seen_wholes.insert(entry.candidate.text).second) return false;
         merged.push_back(std::move(entry));
         return true;
