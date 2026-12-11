@@ -211,15 +211,15 @@ if ($bypass) {
     $bypass | ForEach-Object { Write-Host "  $_" }
     throw '上游在别处直接写了会话级互斥体名，需改为使用 kServerInstanceMutex。'
 }
-# 另两个补丁只提示：上游采纳或改写了同样的修复时，找不到是正常的
-if (-not (& git grep -l -F 'unlaid_composition_start' -- tsf/src/edit_session.cpp)) {
-    Write-Host '提示：tsf/src/edit_session.cpp 里没有光标修复补丁（上游已采纳时正常）。' -ForegroundColor Yellow
-}
+# 其余补丁只提示：上游采纳或改写了同样的功能时，找不到是正常的
 if (-not (& git grep -l -F 'immersive_light_highlight' -- ui/src/candidate_window.cc)) {
     Write-Host '提示：ui/src/candidate_window.cc 里没有选中项配色补丁，候选框的选中项会是上游的样子。' -ForegroundColor Yellow
 }
-if (-not (& git grep -l -F 'kFontSmall = 11' -- settings/lists_view_model.h)) {
-    Write-Host '提示：settings/lists_view_model.h 里没有小字号补丁，设置里的「小」会是上游的 12 pt。' -ForegroundColor Yellow
+if (-not (& git grep -l -F 'kFontMedium = 11' -- settings/lists_view_model.h)) {
+    Write-Host '提示：settings/lists_view_model.h 里没有字号补丁，设置里的「小、中、大」会是上游的 12、14、17 pt。' -ForegroundColor Yellow
+}
+if (-not (& git grep -l -F '_anchored_caret_rect' -- tsf/src/ui_presentation_bridge.cpp)) {
+    Write-Host '提示：tsf/src/ui_presentation_bridge.cpp 里没有「候选框固定在串首」补丁，配置项 candidate_at_composition_start 不起作用。' -ForegroundColor Yellow
 }
 $gxx = Get-Command g++ -ErrorAction SilentlyContinue
 if ($gxx) {
