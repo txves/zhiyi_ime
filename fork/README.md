@@ -5,7 +5,7 @@
 1. **工具提交**：本目录 `fork/`（说明、同步脚本、自检程序），全是新文件，不会与上游冲突。它排在前面，所以变基冲突时这些文件仍在工作区里；
 2. **补丁提交**：只改 `shared/include/cxxime/server_launcher.h` 一处（见「问题与改法」）；
 3. 只改 `fork/` 的文档提交，不会冲突；
-4. **光标修复**、**选中项配色**、**小字号**三个补丁提交，见「补丁」一节。
+4. **选中项配色**、**字号**、**候选框固定在串首**三个补丁提交，见「补丁」一节。
 
 fork 的 `main` 不做改动，安装和构建都用 `runas-other-user` 分支。
 
@@ -106,11 +106,11 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 | 补丁 | 改动的文件 | 冲突时 |
 |---|---|---|
 | runas：互斥体按用户区分 | `shared/include/cxxime/server_launcher.h` | 保留上游的新内容，再把 `kServerInstanceMutex` 的定义换回补丁里的 `ServerInstanceMutexName` 版本 |
-| 光标修复：在 Edge、Chrome 里打字时，候选框不再先跳到拼音串开头 | `tsf/src/edit_session.cpp`、`edit_session.h`、`text_service.h`、`text_service_layout.cpp`、`text_service_response.cpp` | 与提交给上游的 PR（分支 `fix/chromium-unlaid-caret`，英文注释）是同一个提交。上游原样合并后，变基会自动丢弃它；上游改写了同一段代码时，以上游为准 |
 | 选中项配色：内置外观的选中项，深色改为深蓝底、浅色字，浅色改为浅蓝底、深色字 | `ui/src/candidate_window.cc` 的 `immersive_dark_highlight`、`immersive_light_highlight` 和 `theme_for_rendering` | 保留上游的新内容，再把 `theme_for_rendering` 开头不是高对比度时的那几行换回补丁版本 |
-| 小字号：设置里的“小”从 12 pt 改为 11 pt | `settings/lists_view_model.h`、`settings/editor_general_panel.cc` 的 `kFontSmall` | 保留上游的新内容，再把 `kFontSmall` 改回 11 |
+| 字号：设置里的“小、中、大”从 12 / 14 / 17 pt 改为 10 / 11 / 12 pt | `settings/lists_view_model.h`、`settings/editor_general_panel.cc` 的 `kFontSmall`、`kFontMedium`、`kFontLarge` | 保留上游的新内容，再把三个常量改回 10、11、12 |
+| 候选框固定在串首（配置项，默认关） | `engine/include/cxxime/config.h`、`engine/src/config.cc`、`tsf/src/text_service.h`、`edit_session.cpp`、`text_service_layout.cpp`、`ui_presentation_bridge.cpp`，都标了 `[fork: runas-other-user]` | 保留上游的新内容，再把标记的几行加回去 |
 
-**光标修复的原因**：Chromium 对刚输入、还没排版的字母答“没有排版”（`TS_E_NOLAYOUT`），排好版后再通知布局变化。上游这时改用整个组合串的矩形代替光标，而 Chromium 给的这个矩形只有第一个字母，于是每按一键，候选框先跳到串首、再回到光标处。补丁的做法是：光标在串首之后、答案又来自这个替代矩形时，判定为还没排版（`unlaid_composition_start`）。这时不把它记作光标，已显示的候选框留在原处；还没显示时继续等首次排版，超时仍按暂定位置显示。等布局变化后再移动。
+以前的**光标修复**（Edge、Chrome 里候选框跳到拼音串开头）已经进了上游：PR #60 原样合并，上游随后在 5fdf097 里加了最多停 90 ms 的上限，并且猜出来的光标位置不再让候选框停住。fork 里不再单独保留。
 
 **选中项配色**：只改候选框绘制用的颜色，皮肤、高对比度和语音浮窗不变，跟随系统照常切换。上游的选中项是深色外观浅蓝底、深色字，浅色外观蓝底、白字，这里都反过来：
 
@@ -120,7 +120,13 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 | AI 推荐项选中时 | 深蓝到深紫 `#3C2A76` 的渐变，星星浅色 | 浅蓝到浅紫 `#D6C6FB` 的渐变，星星深蓝到深紫 |
 | AI 推荐项未选中时 | 同一渐变的 40% | 同一渐变的 40% |
 
-**小字号**：设置里“字号”的“小”是 11 pt（上游 12 pt），中、大不变（14、17 pt）。
+**字号**：设置里“字号”的“小、中、大”是 10、11、12 pt（上游 12、14、17 pt）。本机配置是 11 pt，显示为“中”。
+
+**候选框固定在串首**：打开后，输入时候选框的左端固定在第一个输入文字的下方，直到上屏，不再跟着光标一键一键右移。上下位置仍按光标所在的行，串折到下一行时不会盖住它。上屏以后（例如联想词）回到跟随光标。
+
+- **开关**：配置文件 `%USERPROFILE%\zhiyi\default.json` 的 `style` 下加 `"candidate_at_composition_start": true`；删掉这一行或写 `false` 就是上游原来的跟随光标。设置窗口里没有这一项。改完右键任务栏上的知意图标选“退出”，下次打字时按新配置生效，不用重开程序。在设置里点「应用」不会把它丢掉。
+- **做法**：每次 TSF 解析光标时，顺带量一次组合串开头的位置，只记宿主排好版、真实的答案。Chromium 刚输入时会先答“没有排版”，这时沿用这个组合串上次量到的位置。发给候选框的位置只把横坐标换成串首（`_anchored_caret_rect`）。这个组合串还没量到串首时，照旧跟着光标。
+- **已知情况**：单行输入框里串太长、框内横向滚动后，串首滚出框外，这时候选框停在最后一次量到的位置。
 
 ### 以后调整配色
 
@@ -140,8 +146,8 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 
 ### 字号在哪里设
 
-- **实际用的字号**：配置文件 `%USERPROFILE%\zhiyi\default.json` 里 `style` 下的 `font_point`（单位 pt，现在是 11）。不用构建：在设置里改字号、点「应用」，设置程序经 server 保存，立即生效；直接改文件后，右键任务栏上的知意图标选“退出”，下次打字时 server 按新配置重新启动。
-- **设置里“小、中、大”各是几号**：`settings/lists_view_model.h`（新版设置窗口）和 `settings/editor_general_panel.cc`（旧版 Win32 面板）各有一组 `kFontSmall`、`kFontMedium`、`kFontLarge`，两处要一起改，改完要构建。现在是 11、14、17 pt。设置里显示哪一档：不大于“小”显示“小”，不小于“大”显示“大”，其余显示“中”。
+- **实际用的字号**：配置文件 `%USERPROFILE%\zhiyi\default.json` 里 `style` 下的 `font_point`（单位 pt，现在是 11，即“中”）。不用构建：在设置里改字号、点「应用」，设置程序经 server 保存，立即生效；直接改文件后，右键任务栏上的知意图标选“退出”，下次打字时 server 按新配置重新启动。
+- **设置里“小、中、大”各是几号**：`settings/lists_view_model.h`（新版设置窗口）和 `settings/editor_general_panel.cc`（旧版 Win32 面板）各有一组 `kFontSmall`、`kFontMedium`、`kFontLarge`，两处要一起改，改完要构建。现在是 10、11、12 pt。设置里显示哪一档：不大于“小”显示“小”，不小于“大”显示“大”，其余显示“中”。
 
 ## 已知的副作用（不影响安全）
 
