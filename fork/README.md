@@ -5,7 +5,7 @@
 1. **工具提交**：本目录 `fork/`（说明、同步脚本、自检程序），全是新文件，不会与上游冲突。它排在前面，所以变基冲突时这些文件仍在工作区里；
 2. **补丁提交**：只改 `shared/include/cxxime/server_launcher.h` 一处（见「问题与改法」）；
 3. 只改 `fork/` 的文档提交，不会冲突；
-4. **选中项配色**、**字号**、**候选框固定在串首**、**斜杠直接打出斜杠**、**长句候选窗**五个补丁提交，见「补丁」一节。
+4. **选中项配色**、**字号**、**候选框固定在串首**、**斜杠直接打出斜杠**、**长句候选窗**、**双拼不混简拼**六个补丁提交，见「补丁」一节。
 
 fork 的 `main` 不做改动，安装和构建都用 `runas-other-user` 分支。
 
@@ -101,7 +101,7 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 
 ## 补丁
 
-除了上面的 runas 补丁，还有五个与 runas 无关的改动。变基冲突时按文件对照：
+除了上面的 runas 补丁，还有六个与 runas 无关的改动。变基冲突时按文件对照：
 
 | 补丁 | 改动的文件 | 冲突时 |
 |---|---|---|
@@ -111,6 +111,7 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 | 候选框固定在串首（配置项，默认关） | `engine/include/cxxime/config.h`、`engine/src/config.cc`、`tsf/src/text_service.h`、`edit_session.cpp`、`text_service_layout.cpp`、`ui_presentation_bridge.cpp`、`settings/lists_view_model.*`、`settings/settings_view_model.cc`、`settings/web/pages/skin.js`、`data/`、`docs/` | 上游合并后直接丢掉这个提交；否则保留上游的新内容，再把 `candidate_at_composition_start` 的几处加回去 |
 | 斜杠直接打出斜杠（配置项，默认同上游） | `engine/include/cxxime/config.h`、`engine/src/config.cc`、`engine/src/engine.cc` 的 `symbol_input_enabled`、`settings/settings_view_model.*`、`settings/web/pages/general.js`、`data/` 的 default.json 与 ui.*.json、`docs/` | 上游合并后直接丢掉这个提交；否则保留上游的新内容，再把 `slash_symbols` 的几行加回去 |
 | 长句候选窗：整句只留前 3 个，比输入长的词全部后移 | `engine/src/engine.cc` 的 `kShownSentences`、`engine/src/candidate_tiers.h` 的 `kLeadingExtensionWords` | 保留上游的新内容，再把两个常量改回 3、0 |
+| 双拼不混简拼：只在末尾单键（只打了声母）时桥接 | `engine/src/pinyin_translator.cc` 的 `shuangpin_bridge_readings` 里 `spell` 之后那段 `trailing_initial`，标了 `[fork: runas-other-user]` | 保留上游的新内容，再把这段插回 `spell` 之后；上游若已修掉 ty 混出单字的问题，先试上游版本再决定是否丢弃 |
 
 以前的**光标修复**（Edge、Chrome 里候选框跳到拼音串开头）已经进了上游：PR #60 原样合并，上游随后在 5fdf097 里加了最多停 90 ms 的上限，并且猜出来的光标位置不再让候选框停住。fork 里不再单独保留。
 
@@ -137,6 +138,8 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 
 - 整句候选只留前 3 个（`kShownSentences`，上游 5），其余挪到最后；空出来的位置是覆盖输入开头的词（`这是`）。每页 5 个时就是 3 句 + 2 个词。
 - 比输入长的词（打 `buxuyao` 出的 不需要爱情）不再保留前 3 个在原位（`kLeadingExtensionWords`，上游 3），全部排到其他候选之后、生僻字之前；不删，第一页不满时仍用它们补。
+
+**双拼不混简拼**：上游 b682349 起，双拼输入不超过 6 个键时，除了按两键一个音节读，还把每个键当声母再查一遍（自然码 `ty` 除了 ting 的字，还出 他 天 头 通用 同意，天 后面跟 ☀️）。补丁让双拼完全不按声母混查，只留一种情况：键数为奇数、前面的键全部两两成音节、最后一个键单独（只打了声母，如 `veuivgjuhbx`），这时按“各音节 + 末尾声母”读，长句末尾只打声母仍有整句。代价是双拼下不能再用声母简拼打词（`vg` 不出 中国，`zgrm` 不出 中国人民）。
 
 ### 以后调整配色
 
