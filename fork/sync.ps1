@@ -227,6 +227,10 @@ if (-not (& git grep -l -F '_anchored_caret_rect' -- tsf/src/ui_presentation_bri
 if (-not (& git grep -l -F 'config().slash_symbols' -- engine/src/engine.cc)) {
     Write-Host '提示：engine/src/engine.cc 里没有「斜杠直接打出斜杠」补丁（上游合并 PR 后会自带），配置项 slash_symbols 不起作用。' -ForegroundColor Yellow
 }
+if (-not (& git grep -l -F 'kShownSentences = 3' -- engine/src/engine.cc) -or
+    -not (& git grep -l -F 'kLeadingExtensionWords = 0' -- engine/src/candidate_tiers.h)) {
+    Write-Host '提示：没有「长句候选窗」补丁（engine.cc 的 kShownSentences、candidate_tiers.h 的 kLeadingExtensionWords），整句、长词会是上游的 5 个、3 个。' -ForegroundColor Yellow
+}
 $gxx = Get-Command g++ -ErrorAction SilentlyContinue
 if ($gxx) {
     $exe = Join-Path $env:TEMP 'zhiyi_verify_runas_patch.exe'

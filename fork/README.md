@@ -5,7 +5,7 @@
 1. **工具提交**：本目录 `fork/`（说明、同步脚本、自检程序），全是新文件，不会与上游冲突。它排在前面，所以变基冲突时这些文件仍在工作区里；
 2. **补丁提交**：只改 `shared/include/cxxime/server_launcher.h` 一处（见「问题与改法」）；
 3. 只改 `fork/` 的文档提交，不会冲突；
-4. **选中项配色**、**字号**、**候选框固定在串首**、**斜杠直接打出斜杠**四个补丁提交，见「补丁」一节。
+4. **选中项配色**、**字号**、**候选框固定在串首**、**斜杠直接打出斜杠**、**长句候选窗**五个补丁提交，见「补丁」一节。
 
 fork 的 `main` 不做改动，安装和构建都用 `runas-other-user` 分支。
 
@@ -101,15 +101,16 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 
 ## 补丁
 
-除了上面的 runas 补丁，还有四个与 runas 无关的改动。变基冲突时按文件对照：
+除了上面的 runas 补丁，还有五个与 runas 无关的改动。变基冲突时按文件对照：
 
 | 补丁 | 改动的文件 | 冲突时 |
 |---|---|---|
 | runas：互斥体按用户区分 | `shared/include/cxxime/server_launcher.h` | 保留上游的新内容，再把 `kServerInstanceMutex` 的定义换回补丁里的 `ServerInstanceMutexName` 版本 |
 | 选中项配色：内置外观的选中项，深色改为深蓝底、浅色字，浅色改为浅蓝底、深色字 | `ui/src/candidate_window.cc` 的 `immersive_dark_highlight`、`immersive_light_highlight` 和 `theme_for_rendering` | 保留上游的新内容，再把 `theme_for_rendering` 开头不是高对比度时的那几行换回补丁版本 |
 | 字号：设置里的“小、中、大”从 12 / 14 / 17 pt 改为 10 / 11 / 12 pt | `settings/lists_view_model.h`、`settings/editor_general_panel.cc` 的 `kFontSmall`、`kFontMedium`、`kFontLarge` | 保留上游的新内容，再把三个常量改回 10、11、12 |
-| 候选框固定在串首（配置项，默认关） | `engine/include/cxxime/config.h`、`engine/src/config.cc`、`tsf/src/text_service.h`、`edit_session.cpp`、`text_service_layout.cpp`、`ui_presentation_bridge.cpp`，都标了 `[fork: runas-other-user]` | 保留上游的新内容，再把标记的几行加回去 |
+| 候选框固定在串首（配置项，默认关） | `engine/include/cxxime/config.h`、`engine/src/config.cc`、`tsf/src/text_service.h`、`edit_session.cpp`、`text_service_layout.cpp`、`ui_presentation_bridge.cpp`、`settings/lists_view_model.*`、`settings/settings_view_model.cc`、`settings/web/pages/skin.js`、`data/`、`docs/` | 上游合并后直接丢掉这个提交；否则保留上游的新内容，再把 `candidate_at_composition_start` 的几处加回去 |
 | 斜杠直接打出斜杠（配置项，默认同上游） | `engine/include/cxxime/config.h`、`engine/src/config.cc`、`engine/src/engine.cc` 的 `symbol_input_enabled`、`settings/settings_view_model.*`、`settings/web/pages/general.js`、`data/` 的 default.json 与 ui.*.json、`docs/` | 上游合并后直接丢掉这个提交；否则保留上游的新内容，再把 `slash_symbols` 的几行加回去 |
+| 长句候选窗：整句只留前 3 个，比输入长的词全部后移 | `engine/src/engine.cc` 的 `kShownSentences`、`engine/src/candidate_tiers.h` 的 `kLeadingExtensionWords` | 保留上游的新内容，再把两个常量改回 3、0 |
 
 以前的**光标修复**（Edge、Chrome 里候选框跳到拼音串开头）已经进了上游：PR #60 原样合并，上游随后在 5fdf097 里加了最多停 90 ms 的上限，并且猜出来的光标位置不再让候选框停住。fork 里不再单独保留。
 
@@ -125,11 +126,17 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 
 **候选框固定在串首**：打开后，输入时候选框的左端固定在第一个输入文字的下方，直到上屏，不再跟着光标一键一键右移。上下位置仍按光标所在的行，串折到下一行时不会盖住它。上屏以后（例如联想词）回到跟随光标。
 
-- **开关**：配置文件 `%USERPROFILE%\zhiyi\default.json` 的 `style` 下加 `"candidate_at_composition_start": true`；删掉这一行或写 `false` 就是上游原来的跟随光标。设置窗口里没有这一项。改完右键任务栏上的知意图标选“退出”，下次打字时按新配置生效，不用重开程序。在设置里点「应用」不会把它丢掉。
+- **开关**：设置 > 皮肤 >“候选框”卡片的“候选框固定在输入开头”；配置文件里是 `style.candidate_at_composition_start`。关掉就是上游原来的跟随光标。
 - **做法**：每次 TSF 解析光标时，顺带量一次组合串开头的位置，只记宿主排好版、真实的答案。Chromium 刚输入时会先答“没有排版”，这时沿用这个组合串上次量到的位置。发给候选框的位置只把横坐标换成串首（`_anchored_caret_rect`）。这个组合串还没量到串首时，照旧跟着光标。
 - **已知情况**：单行输入框里串太长、框内横向滚动后，串首滚出框外，这时候选框停在最后一次量到的位置。
+- 打算提给上游（微软拼音、小狼毫都是这样放的），所以按上游的写法，同一个提交在 `feat/candidate-at-composition-start` 分支上。
 
 **斜杠直接打出斜杠**：设置 > 常规 >“表情和符号候选”下面的“斜杠键打开符号输入”，取消勾选后，没在打字时按 `/` 直接打出斜杠，不再打开符号和 emoji 菜单（`/bq` 等）；配置文件里是 `engine.slash_symbols`。打算以后提给上游，所以按上游的写法（英文注释、没有 fork 标记），同一个提交在 `feat/slash-symbols-toggle` 分支上。
+
+**长句候选窗**：打长句时候选框不再被一排长句撑长（横排、屏幕右侧打字时不再被挤得左移或换页）。只是自用的过渡做法，以后再和开发者商量做成选项。
+
+- 整句候选只留前 3 个（`kShownSentences`，上游 5），其余挪到最后；空出来的位置是覆盖输入开头的词（`这是`）。每页 5 个时就是 3 句 + 2 个词。
+- 比输入长的词（打 `buxuyao` 出的 不需要爱情）不再保留前 3 个在原位（`kLeadingExtensionWords`，上游 3），全部排到其他候选之后、生僻字之前；不删，第一页不满时仍用它们补。
 
 ### 以后调整配色
 
