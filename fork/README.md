@@ -42,6 +42,8 @@ fork 的 `main` 不做改动，安装和构建都用 `runas-other-user` 分支�
 
 private 的词库、学习数据、设置放在 private 自己的用户目录下，与本用户的相互独立。
 
+**核对候选**：`python fork\probe.py <按键> [翻页数=4] [等模型毫秒=600]` 直接连本用户正在运行的 server（命名管道，同 TSF 的能力位），按键后打印每一页候选（`*` 是 AI 推荐），最后清掉输入：不上屏、不学习。例：`python fork\probe.py veuiyigeihjuhbxr 6`。加第 4 个参数（任意）时每键后都刷新一次，模拟真实打字；环境变量 `CTX` 可以给光标前文字。只读 server 的回应，不改任何文件。
+
 ## 上游更新后重新应用
 
 在资源管理器里双击 `fork\sync.bat`（需要 git、gh 已登录；有 g++ 时会多做一次本地运行自检），结束后窗口保留，便于查看结果。等价的命令行：
@@ -110,7 +112,7 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 | 字号：设置里的“小、中、大”从 12 / 14 / 17 pt 改为 10 / 11 / 12 pt | `settings/lists_view_model.h`、`settings/editor_general_panel.cc` 的 `kFontSmall`、`kFontMedium`、`kFontLarge` | 保留上游的新内容，再把三个常量改回 10、11、12 |
 | 候选框固定在串首（配置项，默认关） | `engine/include/cxxime/config.h`、`engine/src/config.cc`、`tsf/src/text_service.h`、`edit_session.cpp`、`text_service_layout.cpp`、`ui_presentation_bridge.cpp`、`settings/lists_view_model.*`、`settings/settings_view_model.cc`、`settings/web/pages/skin.js`、`data/`、`docs/` | 上游合并后直接丢掉这个提交；否则保留上游的新内容，再把 `candidate_at_composition_start` 的几处加回去 |
 | 斜杠直接打出斜杠（配置项，默认同上游） | `engine/include/cxxime/config.h`、`engine/src/config.cc`、`engine/src/engine.cc` 的 `symbol_input_enabled`、`settings/settings_view_model.*`、`settings/web/pages/general.js`、`data/` 的 default.json 与 ui.*.json、`docs/` | 上游合并后直接丢掉这个提交；否则保留上游的新内容，再把 `slash_symbols` 的几行加回去 |
-| 长句候选窗：整句只留前 3 个，比输入长的词全部后移 | `engine/src/engine.cc` 的 `kShownSentences`、`engine/src/candidate_tiers.h` 的 `kLeadingExtensionWords` | 保留上游的新内容，再把两个常量改回 3、0 |
+| 长句候选窗：长句只在第一页（前 3 个），比输入长的词全部后移 | `engine/src/engine.cc` 的 `kShownSentences` 与 `move_extra_sentences_back`、`engine/src/later_pages.h/.cc` 的 `is_fork_long_sentence` 与 `PagingAdmission::admit`、`engine/src/candidate_tiers.h` 的 `kLeadingExtensionWords` | 保留上游的新内容，再把两个常量改回 3、0，把标了 `[fork: runas-other-user]` 的几行加回去 |
 | 双拼不混简拼：只在末尾单键（只打了声母）时桥接 | `engine/src/pinyin_translator.cc` 的 `shuangpin_bridge_readings` 里 `spell` 之后那段 `trailing_initial`，标了 `[fork: runas-other-user]` | 保留上游的新内容，再把这段插回 `spell` 之后；上游若已修掉 ty 混出单字的问题，先试上游版本再决定是否丢弃 |
 
 以前的**光标修复**（Edge、Chrome 里候选框跳到拼音串开头）已经进了上游：PR #60 原样合并，上游随后在 5fdf097 里加了最多停 90 ms 的上限，并且猜出来的光标位置不再让候选框停住。fork 里不再单独保留。
@@ -136,7 +138,8 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 
 **长句候选窗**：打长句时候选框不再被一排长句撑长（横排、屏幕右侧打字时不再被挤得左移或换页）。只是自用的过渡做法，以后再和开发者商量做成选项。
 
-- 整句候选只留前 3 个（`kShownSentences`，上游 5），其余挪到最后；空出来的位置是覆盖输入开头的词（`这是`）。每页 5 个时就是 3 句 + 2 个词。
+- 整句候选只留前 3 个（`kShownSentences`，上游 5）；空出来的位置是覆盖输入开头的词（`这是`）。每页 5 个时就是 3 句 + 2 个词。
+- 长句（拼音组出来、读完整个输入、4 个字以上；学过的、手动排过的不算，见 `is_fork_long_sentence`）只在第一页：第一页多出的直接丢掉，后面的页也不再收（模型整句、中英混输整句、双拼桥接的整句都算）。上游把多出的挪到最后，并在第 3 页开头再放 3 个，往后翻到的几乎都不对。第 2 页仍以“整句去掉最后一个词”开头，长句可以逐段上屏。不到 4 个字的整句（人名等）照上游挪到后面。
 - 比输入长的词（打 `buxuyao` 出的 不需要爱情）不再保留前 3 个在原位（`kLeadingExtensionWords`，上游 3），全部排到其他候选之后、生僻字之前；不删，第一页不满时仍用它们补。
 
 **双拼不混简拼**：上游 b682349 起，双拼输入不超过 6 个键时，除了按两键一个音节读，还把每个键当声母再查一遍（自然码 `ty` 除了 ting 的字，还出 他 天 头 通用 同意，天 后面跟 ☀️）。补丁让双拼完全不按声母混查，只留一种情况：键数为奇数、前面的键全部两两成音节、最后一个键单独（只打了声母，如 `veuivgjuhbx`），这时按“各音节 + 末尾声母”读，长句末尾只打声母仍有整句。代价是双拼下不能再用声母简拼打词（`vg` 不出 中国，`zgrm` 不出 中国人民）。
