@@ -221,6 +221,9 @@ if (-not (& git grep -l -F 'kFontMedium = 11' -- settings/lists_view_model.h)) {
 if (-not (& git grep -l -F '_anchored_caret_rect' -- tsf/src/ui_presentation_bridge.cpp)) {
     Write-Host '提示：tsf/src/ui_presentation_bridge.cpp 里没有「候选框固定在串首」补丁，配置项 candidate_at_composition_start 不起作用。' -ForegroundColor Yellow
 }
+if (-not (& git grep -l -F 'config().slash_symbols' -- engine/src/engine.cc)) {
+    Write-Host '提示：engine/src/engine.cc 里没有「斜杠直接打出斜杠」补丁（上游合并 PR 后会自带），配置项 slash_symbols 不起作用。' -ForegroundColor Yellow
+}
 $gxx = Get-Command g++ -ErrorAction SilentlyContinue
 if ($gxx) {
     $exe = Join-Path $env:TEMP 'zhiyi_verify_runas_patch.exe'
