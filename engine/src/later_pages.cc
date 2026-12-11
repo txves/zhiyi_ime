@@ -75,7 +75,22 @@ void PagingAdmission::see(const CandidateEntry& entry) {
     if (is_extension_word(entry, input_bytes_)) ++state_.extension_words;
 }
 
+// [fork: runas-other-user] 见 later_pages.h。
+bool is_fork_long_sentence(const CandidateEntry& entry, std::size_t input_bytes) {
+    const Candidate& c = entry.candidate;
+    // 拼音组的整句；中英混输带汉字的整句（这UI一个…，来源记为英文）也算
+    const bool sentence = c.source == CandidateSource::kPinyin || (c.source == CandidateSource::kEnglish && c.mixed_sentence);
+    if (!sentence || c.origin != CandidateOrigin::kComposed || c.learned || c.pinned ||
+        !std::holds_alternative<TextSelectionAction>(entry.selection) || consumed_bytes(entry, input_bytes) < input_bytes) {
+        return false;
+    }
+    std::size_t chars = 0;  // 字数（UTF-8 码点）
+    for (const char ch : c.text) chars += (static_cast<unsigned char>(ch) & 0xC0) != 0x80 ? 1 : 0;
+    return chars >= 4;
+}
+
 bool PagingAdmission::admit(const CandidateEntry& entry) {
+    if (is_fork_long_sentence(entry, input_bytes_)) return false;  // [fork: runas-other-user] 长句不进后面的页
     if (state_.seen_ids.count(paging_identity(entry)) != 0) return false;
     if (std::holds_alternative<TextSelectionAction>(entry.selection) &&
         state_.seen_texts.count(entry.candidate.text) != 0) {

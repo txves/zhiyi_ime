@@ -475,14 +475,16 @@ bool is_one_character(const std::string& text) {
 // them, after reranking, and the rest go to the end, behind the words for part of the input
 // (这个输入法), so those stay on the first page.
 void move_extra_sentences_back(const std::string& input, TranslationResult& result) {
-    constexpr std::size_t kShownSentences = 5;
+    // [fork: runas-other-user] 整句只留前 3 个（上游 5），后面先放覆盖输入开头的词（这是），候选框不被长句撑长
+    constexpr std::size_t kShownSentences = 3;
     std::vector<CandidateEntry> extra;
     std::size_t sentences = 0;
     for (std::size_t i = 0; i < result.entries.size();) {
         const auto* action = std::get_if<TextSelectionAction>(&result.entries[i].selection);
         if (result.entries[i].candidate.origin == CandidateOrigin::kComposed && action &&
             action->consumed_input_bytes == input.size() && ++sentences > kShownSentences) {
-            extra.push_back(std::move(result.entries[i]));
+            // [fork: runas-other-user] 多出的长句直接丢掉（later_pages.h is_fork_long_sentence），短的照上游挪到后面
+            if (!is_fork_long_sentence(result.entries[i], input.size())) extra.push_back(std::move(result.entries[i]));
             result.entries.erase(result.entries.begin() + static_cast<std::ptrdiff_t>(i));
         } else {
             ++i;
