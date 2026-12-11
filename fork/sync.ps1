@@ -231,6 +231,9 @@ if (-not (& git grep -l -F 'kShownSentences = 3' -- engine/src/engine.cc) -or
     -not (& git grep -l -F 'kLeadingExtensionWords = 0' -- engine/src/candidate_tiers.h)) {
     Write-Host '提示：没有「长句候选窗」补丁（engine.cc 的 kShownSentences、candidate_tiers.h 的 kLeadingExtensionWords），整句、长词会是上游的 5 个、3 个。' -ForegroundColor Yellow
 }
+if (-not (& git grep -l -F 'if (is_fork_long_sentence(entry, input_bytes_)) return false;' -- engine/src/later_pages.cc)) {
+    Write-Host '提示：engine/src/later_pages.cc 里没有「长句只在第一页」补丁，翻到第 3 页起又会出现长句。' -ForegroundColor Yellow
+}
 if (-not (& git grep -l -F 'if (!trailing_initial) return readings;' -- engine/src/pinyin_translator.cc)) {
     Write-Host '提示：engine/src/pinyin_translator.cc 里没有「双拼不混简拼」补丁，自然码 ty 会混出 他 天 头 通用 同意。' -ForegroundColor Yellow
 }
