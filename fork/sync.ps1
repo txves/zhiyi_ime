@@ -196,7 +196,7 @@ while ($rc -ne 0 -and (Test-Path "$gitDir/rebase-merge") -and -not (& git diff -
     $rc = $LASTEXITCODE
 }
 if ($rc -ne 0) {
-    Write-Host '变基有冲突。冲突的文件属于哪个补丁、怎么取舍，见 fork\README.md 的「补丁」一节。然后：' -ForegroundColor Red
+    Write-Host '变基有冲突。冲突的文件属于哪个补丁、怎么取舍，见 fork\doc\patches.md 的「变基冲突时」。然后：' -ForegroundColor Red
     Write-Host '  git add <文件>; git rebase --continue    （放弃：git rebase --abort）'
     Write-Host '完成后重新运行本脚本。'
     exit 1
