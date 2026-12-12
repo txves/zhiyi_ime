@@ -5,7 +5,7 @@
 1. **工具提交**：本目录 `fork/`（说明、同步脚本、自检程序），全是新文件，不会与上游冲突。它排在前面，所以变基冲突时这些文件仍在工作区里；
 2. **补丁提交**：只改 `shared/include/cxxime/server_launcher.h` 一处（见「问题与改法」）；
 3. 只改 `fork/` 的文档提交，不会冲突；
-4. **选中项配色**、**字号**、**长句候选窗**、**双拼不混简拼**四个补丁提交，见「补丁」一节。
+4. **选中项配色**、**字号**、**长句候选窗**、**双拼不混简拼**、**微信里候选框固定在串首**五个补丁提交，见「补丁」一节。
 
 fork 的 `main` 不做改动，安装和构建都用 `runas-other-user` 分支。
 
@@ -103,7 +103,7 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 
 ## 补丁
 
-除了上面的 runas 补丁，还有四个与 runas 无关的改动。变基冲突时按文件对照：
+除了上面的 runas 补丁，还有五个与 runas 无关的改动。变基冲突时按文件对照：
 
 | 补丁 | 改动的文件 | 冲突时 |
 |---|---|---|
@@ -112,12 +112,13 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 | 字号：设置里的“小、中、大”从 12 / 14 / 17 pt 改为 10 / 11 / 12 pt | `settings/lists_view_model.h`、`settings/editor_general_panel.cc` 的 `kFontSmall`、`kFontMedium`、`kFontLarge` | 保留上游的新内容，再把三个常量改回 10、11、12 |
 | 长句候选窗：长句只在第一页（前 3 个），比输入长的词全部后移 | `engine/src/engine.cc` 的 `kShownSentences` 与 `move_extra_sentences_back`、`engine/src/later_pages.h/.cc` 的 `is_fork_long_sentence` 与 `PagingAdmission::admit`、`engine/src/pinyin_translator.cc` 的 `bridge_translate` 里 `kForkBridgeLongSentences`、`engine/src/candidate_tiers.h` 的 `kLeadingExtensionWords` | 保留上游的新内容，再把两个常量改回 3、0，把标了 `[fork: runas-other-user]` 的几行加回去 |
 | 双拼不混简拼：只在末尾单键（只打了声母）时桥接 | `engine/src/pinyin_translator.cc` 的 `shuangpin_bridge_readings` 里 `spell` 之后那段 `trailing_initial`，标了 `[fork: runas-other-user]` | 保留上游的新内容，再把这段插回 `spell` 之后；上游若已修掉 ty 混出单字的问题，先试上游版本再决定是否丢弃 |
+| 微信里候选框固定在串首：经 IMM 兼容层的程序只量一次串首 | `tsf/src/edit_session.cpp` 的 `update_composition_start`、`tsf/src/text_service.h` 的 `composition_start_measured`、`docs/candidate-window.md` | 按上游写法（英文注释），打算提给上游；上游合并后直接丢掉，否则把 `update_composition_start` 开头那个 `if` 加回去 |
 
 **已进上游、fork 不再保留的**：
 
 - **候选框固定在串首**：PR #67 没合，上游参考它改成了默认行为、不设开关（0e034c8），fork 的开关补丁已丢掉。配置里剩下的 `style.candidate_at_composition_start` 不再起作用。
 - **斜杠直接打出斜杠**：PR #66 原样合入（041a10a），配置项同为 `engine.slash_symbols`。上游另补了说明：关掉后符号菜单用 `uu` 打开（双拼、五笔按 Shift+U 再按 `u`）。
-- **浅色、深色各用一个皮肤**：PR #65 合入（3a04e58），设置界面上游改为“选择皮肤”卡片顶部的“跟随系统的浅色 / 深色”开关（132af3a）。fork 的选中项配色补丁仍保留：自己做的皮肤走另一套绘制，做不出内置外观的毛玻璃和推荐项渐变。
+- **浅色、深色各用一个皮肤**：PR #65 合入（3a04e58），设置界面上游改为“选择皮肤”卡片顶部的“跟随系统的浅色 / 深色”开关（132af3a）。fork 的选中项配色补丁仍保留：皮肤也能做毛玻璃（`"glass": true`）和推荐项颜色（`recommend_start`、`recommend_end`），换成两个皮肤大体能做出来，但选中推荐项上星星的颜色和光晕、未选中推荐项底色的浓淡只能在补丁里单独调。
 - 以前的**光标修复**（Edge、Chrome 里候选框跳到拼音串开头）：PR #60 原样合并，上游随后在 5fdf097 里加了最多停 90 ms 的上限，并且猜出来的光标位置不再让候选框停住。fork 里不再单独保留。
 
 **选中项配色**：只改候选框绘制用的颜色，皮肤、高对比度和语音浮窗不变，跟随系统照常切换。上游的选中项是深色外观浅蓝底、深色字，浅色外观蓝底、白字，这里都反过来：
@@ -136,6 +137,8 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 - 长句（拼音组出来、读完整个输入、4 个字以上；学过的、手动排过的不算，见 `is_fork_long_sentence`）只在第一页：第一页多出的直接丢掉，后面的页也不再收（模型整句、双拼桥接的整句、中英混输带汉字的整句 `这UI一个…` 都算；第一页混输占的 1 个位置不变）。上游把多出的挪到最后，并在第 3 页开头再放 3 个，往后翻到的几乎都不对。第 2 页仍以“整句去掉最后一个词”开头，长句可以逐段上屏。不到 4 个字的整句（人名等）照上游挪到后面。
 - 双拼末尾单个声母时（`vegewftimksih`）走全拼桥接，它把所有整句排在词前面，常常超过第一页给模型挑的 10 个，第一页丢掉多出的长句后就只剩 3 个。桥接因此最多给 8 个长句（`kForkBridgeLongSentences`），留 2 个位置给词，第一页仍是 3 句 + 2 个词。
 - 比输入长的词（打 `buxuyao` 出的 不需要爱情）不再保留前 3 个在原位（`kLeadingExtensionWords`，上游 3），全部排到其他候选之后、生僻字之前；不删，第一页不满时仍用它们补。
+
+**微信里候选框固定在串首**：上游把“候选框左端停在串首”做成默认后，在微信 4.x 里仍跟着光标。微信用 Qt 写，走老的 IMM 接口，经 Windows 的兼容层转到 TSF；兼容层对任何位置都回答程序最后报给它的那一点，打字时程序报的是光标，所以每次重新量到的“串首”都是光标。补丁让这类程序（`context_is_imm_document`）每串只量第一次（写入第一个字之前，正是串首）。代价是这类程序里输入框横向滚动时候选框不跟着左移。
 
 **双拼不混简拼**：上游 b682349 起，双拼输入不超过 6 个键时，除了按两键一个音节读，还把每个键当声母再查一遍（自然码 `ty` 除了 ting 的字，还出 他 天 头 通用 同意，天 后面跟 ☀️）。补丁让双拼完全不按声母混查，只留一种情况：键数为奇数、前面的键全部两两成音节、最后一个键单独（只打了声母，如 `veuivgjuhbx`），这时按“各音节 + 末尾声母”读，长句末尾只打声母仍有整句。代价是双拼下不能再用声母简拼打词（`vg` 不出 中国，`zgrm` 不出 中国人民）。
 
