@@ -231,6 +231,9 @@ if (-not (& git grep -l -F 'if (is_fork_long_sentence(entry, input_bytes_)) retu
 if (-not (& git grep -l -F 'kForkBridgeLongSentences' -- engine/src/pinyin_translator.cc)) {
     Write-Host '提示：engine/src/pinyin_translator.cc 里没有「桥接长句最多 8 个」补丁，双拼末尾单个声母时第一页会只剩 3 个长句。' -ForegroundColor Yellow
 }
+if (-not (& git grep -l -F 'composition_start_measured() && context_is_imm_document' -- tsf/src/edit_session.cpp)) {
+    Write-Host '提示：tsf/src/edit_session.cpp 里没有「微信里候选框固定在串首」补丁（上游合并后会自带），微信里候选框会跟着光标。' -ForegroundColor Yellow
+}
 if (-not (& git grep -l -F 'if (!trailing_initial) return readings;' -- engine/src/pinyin_translator.cc)) {
     Write-Host '提示：engine/src/pinyin_translator.cc 里没有「双拼不混简拼」补丁，自然码 ty 会混出 他 天 头 通用 同意。' -ForegroundColor Yellow
 }
