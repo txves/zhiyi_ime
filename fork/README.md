@@ -22,8 +22,9 @@
 | runas | server 单实例互斥体按用户区分，runas 启动的程序（另一个用户）也能用知意，各用户只连自己的 server。见 [runas.md](doc/runas.md) | `shared/include/cxxime/server_launcher.h` |
 | 选中项配色 | 内置外观的选中项：深色改为深蓝底、浅色字，浅色改为浅蓝底、深色字；AI 推荐项是蓝到紫的渐变 | `ui/src/candidate_window.cc` |
 | 字号 | 设置里“小、中、大”改为 10 / 11 / 12 pt（上游 12 / 14 / 17） | `settings/lists_view_model.h`、`settings/editor_general_panel.cc` |
-| 长句候选窗 | 整句只留 3 个，长句只在第一页；比输入长的词全部后移 | `engine/src/` 的 `engine.cc`、`later_pages.h/.cc`、`pinyin_translator.cc`、`candidate_tiers.h` |
+| 长句候选窗 | 整句只留 3 个，长句只在第一页；比输入长的词（`qrpn` 的 全频喇叭）一个也不出 | `engine/src/` 的 `engine.cc`、`later_pages.h/.cc`、`pinyin_translator.cc`、`candidate_tiers.h` |
 | 双拼不混简拼 | 双拼只在末尾单键（只打了声母）时按声母查，`ty` 不再混出 他 天 头 | `engine/src/pinyin_translator.cc` |
+| 双拼打全的音节不补全 | 两键打全的音节不再当成没打完：`vuqi` 只出 zhu·qi 的词，不再混出 竹签 主桥 竹青，候选学习学到的词也一样（`xi` 不再出 先 写）；末尾单键（`vuq`）照旧补全。按上游写法，打算提给上游 | `engine/src/pinyin_translator.cc`、`engine/src/pinyin_partial_candidates.cc` |
 | 微信里候选框固定在串首 | 经 IMM 兼容层的程序（Qt 写的微信 4.x）每串只量一次串首；按上游写法，打算提给上游 | `tsf/src/edit_session.cpp`、`tsf/src/text_service.h`、`docs/candidate-window.md` |
 
 候选核对工具：`python fork\probe.py <按键>`，见 [补丁细节](doc/patches.md#核对候选probepy)。
@@ -38,7 +39,7 @@
 | PR #66 | 斜杠直接打出斜杠 | 原样合入（041a10a），配置项 `engine.slash_symbols`；关掉后符号菜单用 `uu` 打开（双拼、五笔按 Shift+U 再按 `u`） |
 | PR #67 | 打字时候选框固定在串首（开关） | 没合，上游参考它改成默认行为、不设开关（0e034c8）。两个用户配置里的 `style.candidate_at_composition_start` 已删掉 |
 | issue #68 | 双拼混简拼（`ty` 混出 他 天 头） | 上游确认、打算修，不采用 fork 的规则。修好后先试上游版本，可以就丢掉「双拼不混简拼」 |
-| 待提 | 微信里候选框固定在串首 | 在微信里试过后提 PR |
+| 待提 | 微信里候选框固定在串首；双拼打全的音节不补全 | PR 正文待确认 |
 
 ## 其他说明（`fork/doc/`）
 

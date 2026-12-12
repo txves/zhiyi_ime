@@ -1,7 +1,7 @@
 # 自用补丁细节
 
 每个补丁的做法、代价，以及变基冲突时怎么取舍。runas 补丁见 [runas.md](runas.md)。
-自用补丁改的行都标了 `[fork: runas-other-user]`、用中文注释；打算提给上游的（微信串首）按上游写法，不加标记。
+自用补丁改的行都标了 `[fork: runas-other-user]`、用中文注释；打算提给上游的（微信串首、双拼打全的音节不补全）按上游写法，不加标记。
 
 ## 变基冲突时
 
@@ -10,8 +10,9 @@
 | runas：互斥体按用户区分 | `shared/include/cxxime/server_launcher.h` | 保留上游的新内容，再把 `kServerInstanceMutex` 的定义换回补丁里的 `ServerInstanceMutexName` 版本 |
 | 选中项配色 | `ui/src/candidate_window.cc` 的 `immersive_dark_highlight`、`immersive_light_highlight` 和 `theme_for_rendering` | 保留上游的新内容，再把 `theme_for_rendering` 开头不是高对比度时的那几行换回补丁版本 |
 | 字号 | `settings/lists_view_model.h`、`settings/editor_general_panel.cc` 的 `kFontSmall`、`kFontMedium`、`kFontLarge` | 保留上游的新内容，再把三个常量改回 10、11、12 |
-| 长句候选窗 | `engine/src/engine.cc` 的 `kShownSentences` 与 `move_extra_sentences_back`、`engine/src/later_pages.h/.cc` 的 `is_fork_long_sentence` 与 `PagingAdmission::admit`、`engine/src/pinyin_translator.cc` 的 `bridge_translate` 里 `kForkBridgeLongSentences`、`engine/src/candidate_tiers.h` 的 `kLeadingExtensionWords` | 保留上游的新内容，再把两个常量改回 3、0，把标了 `[fork: runas-other-user]` 的几行加回去 |
+| 长句候选窗 | `engine/src/engine.cc` 的 `kShownSentences` 与 `move_extra_sentences_back`、`engine/src/later_pages.h/.cc` 的 `is_fork_long_sentence` 与 `PagingAdmission::admit`、`engine/src/pinyin_translator.cc` 的 `bridge_translate` 里 `kForkBridgeLongSentences`、`engine/src/candidate_tiers.h` 的 `kLeadingExtensionWords`、`pinyin_translator.cc` 的 `defer_extension_candidates` | 保留上游的新内容，再把两个常量改回 3、0，把标了 `[fork: runas-other-user]` 的几行加回去 |
 | 双拼不混简拼 | `engine/src/pinyin_translator.cc` 的 `shuangpin_bridge_readings` 里 `spell` 之后那段 `trailing_initial` | 保留上游的新内容，再把这段插回 `spell` 之后；上游若已修掉 ty 混出单字的问题（issue #68），先试上游版本再决定是否丢弃 |
+| 双拼打全的音节不补全 | `engine/src/pinyin_translator.cc` 的 `typed_syllables`、`keep_typed_readings`、`rank_shuangpin_path` 的 `typed` 参数；`engine/src/pinyin_partial_candidates.cc` 的 `readings` | 上游合并后直接丢掉，否则保留上游的新内容，再把 `typed` 的几行加回去 |
 | 微信里候选框固定在串首 | `tsf/src/edit_session.cpp` 的 `update_composition_start`、`tsf/src/text_service.h` 的 `composition_start_measured`、`docs/candidate-window.md` | 上游合并后直接丢掉，否则把 `update_composition_start` 里那个 `if` 加回去 |
 
 ## 选中项配色
@@ -58,7 +59,7 @@
 - 整句候选只留前 3 个（`kShownSentences`，上游 5）；空出来的位置是覆盖输入开头的词（`这是`）。每页 5 个时就是 3 句 + 2 个词。
 - 长句（拼音组出来、读完整个输入、4 个字以上；学过的、手动排过的不算，见 `is_fork_long_sentence`）只在第一页：第一页多出的直接丢掉，后面的页也不再收（模型整句、双拼桥接的整句、中英混输带汉字的整句 `这UI一个…` 都算；第一页混输占的 1 个位置不变）。上游把多出的挪到最后，并在第 3 页开头再放 3 个，往后翻到的几乎都不对。第 2 页仍以“整句去掉最后一个词”开头，长句可以逐段上屏。不到 4 个字的整句（人名等）照上游挪到后面。
 - 双拼末尾单个声母时（`vegewftimksih`）走全拼桥接，它把所有整句排在词前面，常常超过第一页给模型挑的 10 个，第一页丢掉多出的长句后就只剩 3 个。桥接因此最多给 8 个长句（`kForkBridgeLongSentences`），留 2 个位置给词，第一页仍是 3 句 + 2 个词。
-- 比输入长的词（打 `buxuyao` 出的 不需要爱情）不再保留前 3 个在原位（`kLeadingExtensionWords`，上游 3），全部排到其他候选之后、生僻字之前；不删，第一页不满时仍用它们补。
+- 比输入长的词（打 `buxuyao` 出的 不需要爱情、`qrpn` 出的 全频喇叭）一个也不出：候选的字数不超过输入的音节数，双拼末尾的单个声母算一个音节（`vuq` 仍出 主权）。上游前 3 个留在原位、其余排到最后；这里 `kLeadingExtensionWords` 改为 0，`defer_extension_candidates` 把排到最后的直接丢掉。用户手动排过的词不算。
 
 ## 双拼不混简拼
 
@@ -67,9 +68,17 @@
 - 已报上游 issue #68。上游确认了原因，打算这样修：所有键都能成音节时不再出只对应一个键的单字；声母词（同样、同意）只在这个音节的前几个字后面插几个；`vg` 仍能翻到 中国，`zgrm`、`vgrm` 仍首选 中国人民。上游不采用本补丁的规则（全声母、中间夹单键的输入会出不来），也不加开关。
 - 上游修好后先试上游版本：`ty` 不再出 他 天 头，但前几个 ting 的字后面仍会插 同样、同意；觉得可以就丢掉本补丁。
 
+## 双拼打全的音节不补全
+
+上游双拼查常用词索引时，把 `vu'qi` 换成全拼字母串 `zhuqi` 去查。这个索引按全拼的打法建：全拼打到 `zhuqi` 时最后一个音节可能还没打完，所以下面也收了 zhu·qing、zhu·qian、zhu·qiao 的词。双拼两键就是一个完整的音节，于是 `vuqi` 混出 竹签、主桥、竹青、助情、竹琴，翻页还有 主球、竹签儿、祝卿好。
+
+候选学习学到的词也是这样：它们按全拼的规矩匹配，最后一个音节可以没打完，所以 `xi` 出学过的 先、写，`jixu` 翻页后 ji 那部分出 就、见，`qyqi` 出 请求。
+
+补丁在 `rank_shuangpin_path` 里（加入学到的词之后）把这些词去掉，索引快路径和逐路径查字典的慢路径都经过这里：路径的每个音节都是两键打全的（正常或模糊音读法），候选的音节必须从这几个音节开始，例如 `vuqi` 只留 zhu·qi 开头的词。开头几个音节的部分候选（`rank_partial_candidates`）里，学到的词只在读音和字典查到的一致时加入。末尾单键（`vuq`）的路径不检查，仍补全成 主权、朱雀、助情。去掉后一页凑不满时，上游代码会自动转到逐个音节查字典的慢路径，这类输入会稍慢一点。按上游写法，打算提给上游。
+
 ## 微信里候选框固定在串首
 
-上游把“候选框左端停在串首”做成默认后，在微信 4.x 里仍跟着光标。微信用 Qt 写，走老的 IMM 接口，经 Windows 的兼容层转到 TSF；兼容层对任何位置都回答程序最后报给它的那一点，打字时程序报的是光标，所以每次重新量到的“串首”都是光标。补丁让这类程序（`context_is_imm_document`）每串只量第一次（写入第一个字之前，正是串首）。代价是这类程序里输入框横向滚动时候选框不跟着左移。
+上游把“候选框左端停在串首”做成默认后，在微信 4.x 里仍跟着光标。微信用 Qt 写，走老的 IMM 接口，经 Windows 的兼容层转到 TSF；兼容层对任何位置都回答程序最后报给它的那一点，打字时程序报的是光标，所以每次重新量到的“串首”都是光标。补丁让这类程序（`context_is_imm_document`）每串只量第一次（写入第一个字之前，正是串首）。代价是这类程序里开始位置在打字途中变了时，候选框的左边不跟着动：输入文字整段挪到下一行（上下仍跟着光标），或单行输入框横向滚动。
 
 按上游写法（英文注释、提交标题 `Area: description`），在微信里试过后提给上游。
 
