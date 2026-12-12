@@ -225,6 +225,9 @@ if (-not (& git grep -l -F 'kShownSentences = 3' -- engine/src/engine.cc) -or
     -not (& git grep -l -F 'kLeadingExtensionWords = 0' -- engine/src/candidate_tiers.h)) {
     Write-Host '提示：没有「长句候选窗」补丁（engine.cc 的 kShownSentences、candidate_tiers.h 的 kLeadingExtensionWords），整句、长词会是上游的 5 个、3 个。' -ForegroundColor Yellow
 }
+if (-not (& git grep -l -F 'continue;  // [fork: runas-other-user]' -- engine/src/pinyin_translator.cc)) {
+    Write-Host '提示：engine/src/pinyin_translator.cc 的 defer_extension_candidates 里没有「比输入长的词丢掉」，qrpn 会翻出 全频喇叭。' -ForegroundColor Yellow
+}
 if (-not (& git grep -l -F 'if (is_fork_long_sentence(entry, input_bytes_)) return false;' -- engine/src/later_pages.cc)) {
     Write-Host '提示：engine/src/later_pages.cc 里没有「长句只在第一页」补丁，翻到第 3 页起又会出现长句。' -ForegroundColor Yellow
 }
@@ -233,6 +236,10 @@ if (-not (& git grep -l -F 'kForkBridgeLongSentences' -- engine/src/pinyin_trans
 }
 if (-not (& git grep -l -F 'composition_start_measured() && context_is_imm_document' -- tsf/src/edit_session.cpp)) {
     Write-Host '提示：tsf/src/edit_session.cpp 里没有「微信里候选框固定在串首」补丁（上游合并后会自带），微信里候选框会跟着光标。' -ForegroundColor Yellow
+}
+if (-not (& git grep -l -F 'keep_typed_readings(typed, candidates);' -- engine/src/pinyin_translator.cc) -or
+    -not (& git grep -l -F 'readings.push_back(partial.entry.candidate.syllables);' -- engine/src/pinyin_partial_candidates.cc)) {
+    Write-Host '提示：没有或缺了「双拼打全的音节不补全」补丁（pinyin_translator.cc 的 keep_typed_readings、pinyin_partial_candidates.cc 的 readings；上游合并后会自带），自然码 vuqi 会混出 竹签 主桥，xi 会出学过的 先 写。' -ForegroundColor Yellow
 }
 if (-not (& git grep -l -F 'if (!trailing_initial) return readings;' -- engine/src/pinyin_translator.cc)) {
     Write-Host '提示：engine/src/pinyin_translator.cc 里没有「双拼不混简拼」补丁，自然码 ty 会混出 他 天 头 通用 同意。' -ForegroundColor Yellow
