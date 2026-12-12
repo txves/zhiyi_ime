@@ -23,8 +23,8 @@ inline constexpr int kRareCharacterFrequency = 100;
 // places; the others come after every common reading (a reading shorter than they are: 半岛, 半 for
 // "bandaoti"; and the input's other words and sentences), none is dropped; the rare characters come
 // after them, last of all.
-// [fork: runas-other-user] 改为 0（上游 3）：比输入长的词（打 buxuyao 时的 不需要爱情）全部排到
-// 其他候选之后、生僻字之前，不删；第一页不满时仍会用它们补。
+// [fork: runas-other-user] 改为 0（上游 3）：比输入长的词（打 buxuyao 时的 不需要爱情，qrpn 时的
+// 全频喇叭）一个也不留，由 pinyin_translator.cc 的 defer_extension_candidates 丢掉（上游排到最后）。
 inline constexpr int kLeadingExtensionWords = 0;
 }  // namespace candidate_tiers
 

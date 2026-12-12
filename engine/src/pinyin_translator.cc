@@ -467,8 +467,7 @@ static void defer_extension_candidates(std::vector<Candidate>& candidates) {
         Candidate& candidate = candidates[i];
         if (scores_as_extension(candidate)) {
             if (++leading > candidate_tiers::kLeadingExtensionWords) {
-                extensions.push_back(std::move(candidate));
-                continue;
+                continue;  // [fork: runas-other-user] 比输入长的词直接丢掉（上游排到最后）
             }
         } else if (is_rare_character(candidate)) {
             rare.push_back(std::move(candidate));
