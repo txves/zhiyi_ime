@@ -22,10 +22,8 @@
 | runas | server 单实例互斥体按用户区分，runas 启动的程序（另一个用户）也能用知意，各用户只连自己的 server。见 [runas.md](doc/runas.md) | `shared/include/cxxime/server_launcher.h` |
 | 选中项配色 | 内置外观的选中项：深色改为深蓝底、浅色字，浅色改为浅蓝底、深色字；AI 推荐项是蓝到紫的渐变 | `ui/src/candidate_window.cc` |
 | 字号 | 设置里“小、中、大”改为 10 / 11 / 12 pt（上游 12 / 14 / 17） | `settings/lists_view_model.h`、`settings/editor_general_panel.cc` |
-| 长句候选窗 | 整句只留 3 个，长句只在第一页；比输入长的词（`qrpn` 的 全频喇叭）一个也不出 | `engine/src/` 的 `engine.cc`、`later_pages.h/.cc`、`pinyin_translator.cc`、`candidate_tiers.h` |
-| 双拼不混简拼 | 双拼只在末尾单键（只打了声母）时按声母查，`ty` 不再混出 他 天 头 | `engine/src/pinyin_translator.cc` |
-| 双拼打全的音节不补全 | 两键打全的音节不再当成没打完：`vuqi` 只出 zhu·qi 的词，不再混出 竹签 主桥 竹青，候选学习学到的词也一样（`xi` 不再出 先 写）；末尾单键（`vuq`）照旧补全。按上游写法，打算提给上游 | `engine/src/pinyin_translator.cc`、`engine/src/pinyin_partial_candidates.cc` |
-| 微信里候选框固定在串首 | 经 IMM 兼容层的程序（Qt 写的微信 4.x）每串只量一次串首；按上游写法，打算提给上游 | `tsf/src/edit_session.cpp`、`tsf/src/text_service.h`、`docs/candidate-window.md` |
+| 长句候选窗 | 整句只留 3 个，长句只在第一页；比输入长的词（`qrpn` 的 全频喇叭）一个也不出 | `engine/src/` 的 `engine.cc`、`later_pages.h/.cc`、`pinyin_translator.cc`、`shuangpin_bridge.cc`、`candidate_tiers.h` |
+| 双拼不混简拼 | 双拼只在末尾单键（只打了声母）时按声母查，`ty` 只出 ting 的字（上游 1.8.2 第 2 页仍有 同样 同意 体验） | `engine/src/shuangpin_bridge.cc` |
 
 候选核对工具：`python fork\probe.py <按键>`，见 [补丁细节](doc/patches.md#核对候选probepy)。
 
@@ -38,9 +36,9 @@
 | PR #65 | 跟随系统时浅色、深色各用一个皮肤 | 合入（3a04e58），设置界面上游改为“选择皮肤”卡片顶部的“跟随系统的浅色 / 深色”开关（132af3a） |
 | PR #66 | 斜杠直接打出斜杠 | 原样合入（041a10a），配置项 `engine.slash_symbols`；关掉后符号菜单用 `uu` 打开（双拼、五笔按 Shift+U 再按 `u`） |
 | PR #67 | 打字时候选框固定在串首（开关） | 没合，上游参考它改成默认行为、不设开关（0e034c8）。两个用户配置里的 `style.candidate_at_composition_start` 已删掉 |
-| issue #68 | 双拼混简拼（`ty` 混出 他 天 头） | 上游确认、打算修，不采用 fork 的规则。修好后先试上游版本，可以就丢掉「双拼不混简拼」 |
-| PR #72 | 微信里候选框固定在串首 | 2026-12-12 提交，待处理。合并后变基会自动跳过 fork 的同内容提交 |
-| PR #73 | 双拼打全的音节不补全（含候选学习记下的词） | 2026-12-12 提交，待处理。合并后同上 |
+| issue #68 | 双拼混简拼（`ty` 混出 他 天 头） | 上游 1.8.2 修了（43636a7），但规则较宽：键全部成对时不再出单字，第 2 页仍放 3 个声母词（`ty`：同样 同意 体验），`vg` 仍翻到 中国。用户 2026-12-13 决定保留 fork 更严的「双拼不混简拼」：双拼两键就是一个音节，不宜放简拼 |
+| PR #72 | 微信里候选框固定在串首 | 原样合并（b9cf861），1.8.2 发布；fork 的提交已丢掉 |
+| PR #73 | 双拼打全的音节不补全（含候选学习记下的词） | 没合，上游按同一想法做得更彻底：双拼候选出口统一的读音检查、按音节边界查词（b22ce74、d6c01ac 等），`xm` 的 西安 这类边界不同的词也去掉；1.8.2 发布，署了共同作者。fork 的补丁已丢掉 |
 
 ## 其他说明（`fork/doc/`）
 
