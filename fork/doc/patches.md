@@ -1,7 +1,7 @@
 # 自用补丁细节
 
 每个补丁的做法、代价，以及变基冲突时怎么取舍。runas 补丁见 [runas.md](runas.md)。
-自用补丁改的行都标了 `[fork: runas-other-user]`、用中文注释；打算提给上游的（微信串首、双拼打全的音节不补全）按上游写法，不加标记。
+自用补丁改的行都标了 `[fork: runas-other-user]`、用中文注释；打算提给上游的按上游写法，不加标记（现在没有）。
 
 ## 变基冲突时
 
@@ -10,10 +10,8 @@
 | runas：互斥体按用户区分 | `shared/include/cxxime/server_launcher.h` | 保留上游的新内容，再把 `kServerInstanceMutex` 的定义换回补丁里的 `ServerInstanceMutexName` 版本 |
 | 选中项配色 | `ui/src/candidate_window.cc` 的 `immersive_dark_highlight`、`immersive_light_highlight` 和 `theme_for_rendering` | 保留上游的新内容，再把 `theme_for_rendering` 开头不是高对比度时的那几行换回补丁版本 |
 | 字号 | `settings/lists_view_model.h`、`settings/editor_general_panel.cc` 的 `kFontSmall`、`kFontMedium`、`kFontLarge` | 保留上游的新内容，再把三个常量改回 10、11、12 |
-| 长句候选窗 | `engine/src/engine.cc` 的 `kShownSentences` 与 `move_extra_sentences_back`、`engine/src/later_pages.h/.cc` 的 `is_fork_long_sentence` 与 `PagingAdmission::admit`、`engine/src/pinyin_translator.cc` 的 `bridge_translate` 里 `kForkBridgeLongSentences`、`engine/src/candidate_tiers.h` 的 `kLeadingExtensionWords`、`pinyin_translator.cc` 的 `defer_extension_candidates` | 保留上游的新内容，再把两个常量改回 3、0，把标了 `[fork: runas-other-user]` 的几行加回去 |
-| 双拼不混简拼 | `engine/src/pinyin_translator.cc` 的 `shuangpin_bridge_readings` 里 `spell` 之后那段 `trailing_initial` | 保留上游的新内容，再把这段插回 `spell` 之后；上游若已修掉 ty 混出单字的问题（issue #68），先试上游版本再决定是否丢弃 |
-| 双拼打全的音节不补全 | `engine/src/pinyin_translator.cc` 的 `typed_syllables`、`keep_typed_readings`、`rank_shuangpin_path` 的 `typed` 参数；`engine/src/pinyin_partial_candidates.cc` 的 `readings` | 上游合并后直接丢掉，否则保留上游的新内容，再把 `typed` 的几行加回去 |
-| 微信里候选框固定在串首 | `tsf/src/edit_session.cpp` 的 `update_composition_start`、`tsf/src/text_service.h` 的 `composition_start_measured`、`docs/candidate-window.md` | 上游合并后直接丢掉，否则把 `update_composition_start` 里那个 `if` 加回去 |
+| 长句候选窗 | `engine/src/engine.cc` 的 `kShownSentences` 与 `move_extra_sentences_back`、`engine/src/later_pages.h/.cc` 的 `is_fork_long_sentence` 与 `PagingAdmission::admit`、`engine/src/shuangpin_bridge.cc` 的 `bridge_translate` 里 `kForkBridgeLongSentences`、`engine/src/candidate_tiers.h` 的 `kLeadingExtensionWords`、`pinyin_translator.cc` 的 `defer_extension_candidates` | 保留上游的新内容，再把两个常量改回 3、0，把标了 `[fork: runas-other-user]` 的几行加回去 |
+| 双拼不混简拼 | `engine/src/shuangpin_bridge.cc` 的 `shuangpin_bridge_readings` 里 `spell` 之后那段 `trailing_initial` | 保留上游的新内容，再把这段插回 `spell` 之后（上游 #68 的修法较宽，保留本补丁） |
 
 ## 选中项配色
 
@@ -65,22 +63,9 @@
 
 上游 b682349 起，双拼输入不超过 6 个键时，除了按两键一个音节读，还把每个键当声母再查一遍（自然码 `ty` 除了 ting 的字，还出 他 天 头 通用 同意，天 后面跟 ☀️）。补丁让双拼完全不按声母混查，只留一种情况：键数为奇数、前面的键全部两两成音节、最后一个键单独（只打了声母，如 `veuivgjuhbx`），这时按“各音节 + 末尾声母”读，长句末尾只打声母仍有整句。代价是双拼下不能再用声母简拼打词（`vg` 不出 中国，`zgrm` 不出 中国人民）。
 
-- 已报上游 issue #68。上游确认了原因，打算这样修：所有键都能成音节时不再出只对应一个键的单字；声母词（同样、同意）只在这个音节的前几个字后面插几个；`vg` 仍能翻到 中国，`zgrm`、`vgrm` 仍首选 中国人民。上游不采用本补丁的规则（全声母、中间夹单键的输入会出不来），也不加开关。
-- 上游修好后先试上游版本：`ty` 不再出 他 天 头，但前几个 ting 的字后面仍会插 同样、同意；觉得可以就丢掉本补丁。
-
-## 双拼打全的音节不补全
-
-上游双拼查常用词索引时，把 `vu'qi` 换成全拼字母串 `zhuqi` 去查。这个索引按全拼的打法建：全拼打到 `zhuqi` 时最后一个音节可能还没打完，所以下面也收了 zhu·qing、zhu·qian、zhu·qiao 的词。双拼两键就是一个完整的音节，于是 `vuqi` 混出 竹签、主桥、竹青、助情、竹琴，翻页还有 主球、竹签儿、祝卿好。
-
-候选学习学到的词也是这样：它们按全拼的规矩匹配，最后一个音节可以没打完，所以 `xi` 出学过的 先、写，`jixu` 翻页后 ji 那部分出 就、见，`qyqi` 出 请求。
-
-补丁在 `rank_shuangpin_path` 里（加入学到的词之后）把这些词去掉，索引快路径和逐路径查字典的慢路径都经过这里：路径的每个音节都是两键打全的（正常或模糊音读法），候选的音节必须从这几个音节开始，例如 `vuqi` 只留 zhu·qi 开头的词。开头几个音节的部分候选（`rank_partial_candidates`）里，学到的词只在读音和字典查到的一致时加入。末尾单键（`vuq`）的路径不检查，仍补全成 主权、朱雀、助情。去掉后一页凑不满时，上游代码会自动转到逐个音节查字典的慢路径，这类输入会稍慢一点。按上游写法，打算提给上游。
-
-## 微信里候选框固定在串首
-
-上游把“候选框左端停在串首”做成默认后，在微信 4.x 里仍跟着光标。微信用 Qt 写，走老的 IMM 接口，经 Windows 的兼容层转到 TSF；兼容层对任何位置都回答程序最后报给它的那一点，打字时程序报的是光标，所以每次重新量到的“串首”都是光标。补丁让这类程序（`context_is_imm_document`）每串只量第一次（写入第一个字之前，正是串首）。代价是这类程序里开始位置在打字途中变了时，候选框的左边不跟着动：输入文字整段挪到下一行（上下仍跟着光标），或单行输入框横向滚动。
-
-按上游写法（英文注释、提交标题 `Area: description`），在微信里试过后提给上游。
+- 上游 1.8.2 修了 issue #68（43636a7）：键全部成对时不再出只对应一个键的单字，但前 7 个 ting 的字后面仍插 3 个声母词（`ty` 第 2 页：同样 同意 体验）；`vg` 仍能翻到 中国，`zgrm` 仍出 中国人民。
+- 2026-12-13 用户决定保留本补丁：全拼里 `ty` 只能是简拼，双拼里两键就是一个音节，不宜放简拼。上游 1.8.2 把桥接从 `pinyin_translator.cc` 搬到 `shuangpin_bridge.cc`，补丁随之移过去，规则不变。
+- 字母词：双拼自己能整个读出的（小鹤 `upj` 的 U盘）照常出；上游桥接夹在句子中间的字母词（我用U盘）出不来。
 
 ## 核对候选（probe.py）
 
