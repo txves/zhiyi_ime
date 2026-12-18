@@ -237,6 +237,9 @@ if (-not (& git grep -l -F 'kForkBridgeLongSentences' -- engine/src/shuangpin_br
 if (-not (& git grep -l -F 'if (!trailing_initial) return readings;' -- engine/src/shuangpin_bridge.cc)) {
     Write-Host '提示：engine/src/shuangpin_bridge.cc 里没有「双拼不混简拼」补丁，自然码 ty 第 2 页会有 同样 同意 体验。' -ForegroundColor Yellow
 }
+if (-not (& git grep -l -F 'if (normalized && !english_words)' -- engine/src/ascii_composer.cc)) {
+    Write-Host '提示：engine/src/ascii_composer.cc 里没有「大写字母直接上屏」补丁（PR #88），没开英文单词联想时中文模式下 Shift+字母会进候选框（没有候选，空格上屏多一个空格）。' -ForegroundColor Yellow
+}
 $gxx = Get-Command g++ -ErrorAction SilentlyContinue
 if ($gxx) {
     $exe = Join-Path $env:TEMP 'zhiyi_verify_runas_patch.exe'
