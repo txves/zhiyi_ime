@@ -603,7 +603,8 @@ void move_extra_sentences_back(const std::string& input, TranslationResult& resu
             }
         }
         if (repeated || !shown) {
-            extra.push_back(std::move(result.entries[i]));
+            // [fork: runas-other-user] 多出的长句直接丢掉（later_pages.h is_fork_long_sentence），短的照上游挪到后面
+            if (!is_fork_long_sentence(entry, input.size())) extra.push_back(std::move(result.entries[i]));
             result.entries.erase(result.entries.begin() + static_cast<std::ptrdiff_t>(i));
         } else {
             ++i;

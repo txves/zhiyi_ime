@@ -23,7 +23,9 @@ inline constexpr int kRareCharacterFrequency = 100;
 // places; the others come after every common reading (a reading shorter than they are: 半岛, 半 for
 // "bandaoti"; and the input's other words and sentences), none is dropped; the rare characters come
 // after them, last of all.
-inline constexpr int kLeadingExtensionWords = 3;
+// [fork: runas-other-user] 改为 0（上游 3）：比输入长的词（打 buxuyao 时的 不需要爱情）全部排到
+// 其他候选之后、生僻字之前，不删；第一页不满时仍会用它们补。
+inline constexpr int kLeadingExtensionWords = 0;
 }  // namespace candidate_tiers
 
 // Scored as an extension word, not put in place by the user's manual order (pinned).
