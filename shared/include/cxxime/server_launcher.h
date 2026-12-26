@@ -27,6 +27,8 @@ struct ServerInstanceMutexName {
         }();
         return name.c_str();
     }
+    // 上游 main.cc 写 std::wstring x = kServerInstanceMutex：从类类型要连转两次，没有这个转换编不过
+    operator std::wstring() const { return static_cast<const wchar_t*>(*this); }
 };
 inline constexpr ServerInstanceMutexName kServerInstanceMutex{};
 

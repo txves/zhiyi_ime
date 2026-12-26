@@ -43,6 +43,8 @@ int main() {
     // 上游各使用处的写法：直接当 LPCWSTR 传给 Win32 API。
     const wchar_t* mine = cxxime::kServerInstanceMutex;
     std::printf("mutex name length=%zu\n", std::wstring(mine).size());
+    std::wstring copied = cxxime::kServerInstanceMutex;  // server/src/main.cc 的写法（1.9.3 起），转换少一个就编不过
+    check(copied == mine, "copies into std::wstring");
     check(std::wstring(mine).rfind(L"Local\\ZhiyiIME.Server.", 0) == 0 &&
               std::wstring(mine).size() > 22,
           "name = Local\\ZhiyiIME.Server.<user>");
