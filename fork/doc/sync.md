@@ -54,11 +54,12 @@ gh attestation verify <文件> --repo txves/zhiyi_ime --signer-workflow txves/zh
 - **源码**：fork 的 `main`、`runas-other-user` 和本机克隆都有完整历史。GitHub 删除公开仓库或把它改为私有时，fork 会保留下来，只有整个 fork 网络被下架才会受影响。
 - **构建依赖**：`scripts/deps.lock.json` 钉住的文件都按 SHA-256 备份了两份，一份在本机 `fork\mirror\`（git 已忽略），一份在 fork 的 Release [`deps-mirror`](https://github.com/txves/zhiyi_ime/releases/tag/deps-mirror)。它们是：
   - 上游训练的推荐模型（抱抱脸 `zhiyi-ime/zhiyi-zhen-feather-E25M`）；
-  - n-gram 语言模型（`dd1000001000/zhiyi_models`）；
+  - 简体、繁體的 n-gram 语言模型（`dd1000001000/zhiyi_models`）；
+  - 倉頡、速成、行列的码表（GitHub 上 rime 和 ibus-table-chinese 的仓库，1.9.0 起）；
   - 语音端点检测模型和中英词汇包（上游 Release）；
   - ONNX Runtime、DirectML、WebView2 SDK 和 NSIS。
 
-  同步脚本每次推送后运行 `fork\mirror_deps.ps1`：上游换了依赖时只下载新的，旧版本在本机和 Release 上都删掉，备份始终只有当前构建要用的这一份（现在约 130 MB）。`index.tsv` 列出每个哈希对应的文件和原始地址，也可以单独运行这个脚本补齐。
+  同步脚本每次推送后运行 `fork\mirror_deps.ps1`：上游换了依赖时只下载新的，旧版本在本机和 Release 上都删掉，备份始终只有当前构建要用的这一份（1.9.4 约 180 MB）。`index.tsv` 列出每个哈希对应的文件和原始地址，也可以单独运行这个脚本补齐。
 - **上游消失后的操作**：运行 `powershell -ExecutionPolicy Bypass -File fork\mirror_deps.ps1 -UseMirror`。它在工作流的「Restore downloads」前插入一步，把镜像下载到构建缓存目录，并提交这处改动。之后的步骤：
   1. 推送：`git push origin runas-other-user`；
   2. 触发构建：`gh workflow run release-installer.yml --ref runas-other-user -R txves/zhiyi_ime`；

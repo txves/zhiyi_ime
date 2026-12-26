@@ -218,12 +218,16 @@ if ($bypass) {
 if (-not (& git grep -l -F 'immersive_light_highlight' -- ui/src/candidate_window.cc)) {
     Write-Host '提示：ui/src/candidate_window.cc 里没有选中项配色补丁，候选框的选中项会是上游的样子。' -ForegroundColor Yellow
 }
-if (-not (& git grep -l -F 'kFontMedium = 11' -- settings/lists_view_model.h)) {
-    Write-Host '提示：settings/lists_view_model.h 里没有字号补丁，设置里的「小、中、大」会是上游的 12、14、17 pt。' -ForegroundColor Yellow
+# 用 . 代替引号：PS 5.1 传给原生命令的参数里含双引号会被拆坏
+if (-not (& git grep -l -E 'shown_sentences.: 3,' -- data/default.json) -or
+    -not (& git grep -l -E 'long_input_syllables.: 0,' -- data/default.json)) {
+    Write-Host '提示：data/default.json 里没有「整句最多 3 个」（shown_sentences 3、long_input_syllables 0），第一页的整句个数会照上游。' -ForegroundColor Yellow
 }
-if (-not (& git grep -l -F 'kShownSentences = 3' -- engine/src/engine.cc) -or
-    -not (& git grep -l -F 'kLeadingExtensionWords = 0' -- engine/src/candidate_tiers.h)) {
-    Write-Host '提示：没有「长句候选窗」补丁（engine.cc 的 kShownSentences、candidate_tiers.h 的 kLeadingExtensionWords），整句、长词会是上游的 5 个、3 个。' -ForegroundColor Yellow
+if (-not (& git grep -l -F 'if (!is_fork_long_sentence(entry, input.size())) extra.push_back' -- engine/src/engine.cc)) {
+    Write-Host '提示：engine/src/engine.cc 的 move_extra_sentences_back 里没有「多出的长句丢掉」，它们会排到后面的页。' -ForegroundColor Yellow
+}
+if (-not (& git grep -l -F 'kLeadingExtensionWords = 0' -- engine/src/candidate_tiers.h)) {
+    Write-Host '提示：engine/src/candidate_tiers.h 的 kLeadingExtensionWords 不是 0，比输入长的词会留下前几个。' -ForegroundColor Yellow
 }
 if (-not (& git grep -l -F 'continue;  // [fork: runas-other-user]' -- engine/src/pinyin_translator.cc)) {
     Write-Host '提示：engine/src/pinyin_translator.cc 的 defer_extension_candidates 里没有「比输入长的词丢掉」，qrpn 会翻出 全频喇叭。' -ForegroundColor Yellow
@@ -236,9 +240,6 @@ if (-not (& git grep -l -F 'kForkBridgeLongSentences' -- engine/src/shuangpin_br
 }
 if (-not (& git grep -l -F 'if (!trailing_initial) return readings;' -- engine/src/shuangpin_bridge.cc)) {
     Write-Host '提示：engine/src/shuangpin_bridge.cc 里没有「双拼不混简拼」补丁，自然码 ty 第 2 页会有 同样 同意 体验。' -ForegroundColor Yellow
-}
-if (-not (& git grep -l -F 'if (normalized && !english_words)' -- engine/src/ascii_composer.cc)) {
-    Write-Host '提示：engine/src/ascii_composer.cc 里没有「大写字母直接上屏」补丁（PR #88），没开英文单词联想时中文模式下 Shift+字母会进候选框（没有候选，空格上屏多一个空格）。' -ForegroundColor Yellow
 }
 $gxx = Get-Command g++ -ErrorAction SilentlyContinue
 if ($gxx) {

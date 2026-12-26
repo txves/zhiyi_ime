@@ -12,6 +12,8 @@
 
 补丁把名字改为 `Local\ZhiyiIME.Server.<用户名>`。为了不改上游的各个使用处，`kServerInstanceMutex` 仍是同名常量：它在用到时隐式转换成 `const wchar_t*`。所以上游以后新增的使用处也会自动按用户区分。
 
+上游若换了用法，可能要多补一种转换：1.9.3 起 `server/src/main.cc` 写 `std::wstring instance_mutex = kServerInstanceMutex;`，只有 `const wchar_t*` 的转换编不过，补丁因此加了到 `std::wstring` 的转换。这种情况变基时不报冲突，要到编译才发现；自检程序 `fork/verify_runas_patch.cc` 里列了上游现有的各种写法。
+
 ## 安全性
 
 - **不新增跨用户通道**：每个用户只连自己的 server，private 的按键、候选、学习数据都在 private 自己的 server 和配置目录里，不经过本用户的进程。如果像“去掉管道用户隔离”那样让 private 连本用户的 server，按键就会跨用户流动；本补丁没有这样做。
