@@ -9,8 +9,8 @@
 |---|---|---|
 | runas：互斥体按用户区分 | `shared/include/cxxime/server_launcher.h` | 保留上游的新内容，再把 `kServerInstanceMutex` 的定义换回补丁里的 `ServerInstanceMutexName` 版本。不冲突也可能编不过：上游换了用法时要补转换（见 [runas.md](runas.md#问题与改法)） |
 | 选中项配色 | `ui/src/candidate_window.cc` 的 `immersive_dark_highlight`、`immersive_light_highlight` 和 `theme_for_rendering` | 保留上游的新内容，再把 `theme_for_rendering` 开头不是高对比度时的那几行换回补丁版本 |
-| 长句候选窗 | `data/default.json` 的 `shown_sentences`、`long_input_syllables`，`engine/src/engine.cc` 的 `move_extra_sentences_back`、`engine/src/later_pages.h/.cc` 的 `is_fork_long_sentence` 与 `PagingAdmission::admit`、`engine/src/shuangpin_bridge.cc` 的 `bridge_translate` 里 `kForkBridgeLongSentences`、`engine/src/candidate_tiers.h` 的 `kLeadingExtensionWords`、`pinyin_translator.cc` 的 `defer_extension_candidates` | 保留上游的新内容，再把两个配置项改回 3、0，`kLeadingExtensionWords` 改回 0，把标了 `[fork: runas-other-user]` 的几行加回去。`move_extra_sentences_back` 里挪到后面的那一行（`extra.push_back`）仍要先判断 `is_fork_long_sentence`，长句丢掉 |
-| 双拼不混简拼 | `engine/src/shuangpin_bridge.cc` 的 `shuangpin_bridge_readings` 里 `spell` 之后那段 `trailing_initial` | 保留上游的新内容，再把这段插回 `spell` 之后（上游 #68 的修法较宽，保留本补丁） |
+| 长句候选窗 | `data/default.json` 的 `shown_sentences`、`long_input_syllables`、`lattice.longer_words`，`engine/src/engine.cc` 的 `move_extra_sentences_back`、`engine/src/later_pages.h/.cc` 的 `is_fork_long_sentence` 与 `PagingAdmission::admit`、`engine/src/shuangpin_bridge.cc` 的 `bridge_translate` 里 `kForkBridgeLongSentences`、`engine/src/candidate_tiers.h` 的 `kLeadingExtensionWords`、`pinyin_translator.cc` 的 `defer_extension_candidates` | 保留上游的新内容，再把三个配置项改回 3、0、0，`kLeadingExtensionWords` 改回 0，把标了 `[fork: runas-other-user]` 的几行加回去。`move_extra_sentences_back` 里挪到后面的那一行（`extra.push_back`）仍要先判断 `is_fork_long_sentence`，长句丢掉 |
+| 双拼不混简拼 | `engine/src/lattice_source.cc` 的 `options.initials`（1.9.5 起的默认候选搜索）、`engine/src/shuangpin_bridge.cc` 的 `shuangpin_bridge_readings` 里 `spell` 之后那段 `trailing_initial`（旧路径 `classic`） | 保留上游的新内容，把 `lattice_source.cc` 的 `options.initials` 改回 `&& !method.initials_kept`，再把 `shuangpin_bridge.cc` 的那段插回 `spell` 之后（上游 #68 的修法较宽，保留本补丁） |
 
 ## 选中项配色
 
@@ -49,11 +49,11 @@
 打长句时候选框不再被一排长句撑长（横排、屏幕右侧打字时不再被挤得左移或换页）。只是自用的过渡做法，以后再和开发者商量做成选项。
 
 - 整句候选只留前 3 个；空出来的位置是覆盖输入开头的词（`这是`）。每页 5 个时就是 3 句 + 2 个词。个数用上游 1.9.1 的配置项，补丁只改 `data/default.json` 里 `engine` 的默认值：`shown_sentences` 5→3，`long_input_syllables` 4→0（上游对 4 个音节以上、打全了的输入只放 1–2 句，0 是关掉）。
-- 想更短：在自己的 `default.json` 里写 `engine.long_input_syllables` 为 4，不用构建。打全的长句第一页通常只剩 1 句（`vegewftimksi`：这个问题貌似 | 这个问题 | 这个 | 这 | 这歌）；末尾落单一个键的（`womfqvile`）走桥接，仍是 3 句。
+- 想更短：在自己的 `default.json` 里写 `engine.long_input_syllables` 为 4，不用构建。打全的长句第一页通常只剩 1 句（`vegewftimksi`：这个问题貌似 | 这个问题 | 这个 | 这 | 这歌）；末尾落单一个键的（`womfqvile`）在 1.9.5 默认的新候选搜索里按未打完处理（1–2 句 + 已打完的前缀），在旧路径（`classic`）里走桥接、仍是 3 句。
 - 上游另有“同一种读音的整句最多 3 句”（1.8.3，#80）。第一页整句总数已限为 3 个，它不会先起作用。
 - 长句（拼音组出来、读完整个输入、4 个字以上；学过的、手动排过的不算，见 `is_fork_long_sentence`）只在第一页：第一页多出的直接丢掉，后面的页也不再收（模型整句、双拼桥接的整句、中英混输带汉字的整句 `这UI一个…` 都算；第一页混输占的 1 个位置不变）。上游把多出的挪到最后，并在第 3 页开头再放 3 个，往后翻到的几乎都不对。第 2 页仍以“整句去掉最后一个词”开头，长句可以逐段上屏。不到 4 个字的整句（人名等）照上游挪到后面。
 - 双拼末尾单个声母时（`vegewftimksih`）走全拼桥接，它把所有整句排在词前面，常常超过第一页给模型挑的 10 个，第一页丢掉多出的长句后就只剩 3 个。桥接因此最多给 8 个长句（`kForkBridgeLongSentences`），留 2 个位置给词，第一页仍是 3 句 + 2 个词。
-- 比输入长的词（打 `buxuyao` 出的 不需要爱情、`qrpn` 出的 全频喇叭）一个也不出：候选的字数不超过输入的音节数，双拼末尾的单个声母算一个音节（`vuq` 仍出 主权）。上游前 3 个留在原位、其余排到最后；这里 `kLeadingExtensionWords` 改为 0，`defer_extension_candidates` 把排到最后的直接丢掉。用户手动排过的词不算。
+- 比输入长的词（打 `buxuyao` 出的 不需要爱情、`qrpn` 出的 全频喇叭）一个也不出：候选的字数不超过输入的音节数，双拼末尾的单个声母算一个音节（`vuq` 仍出 主权）。1.9.5 起默认的新候选搜索只在后页放这类词，由 `data/default.json` 的 `lattice.longer_words` 控制，改为 0；旧路径（`classic`）里上游前 3 个留在原位、其余排到最后，补丁把 `kLeadingExtensionWords` 改为 0，`defer_extension_candidates` 把排到最后的直接丢掉。用户手动排过的词、1.9.5 的“自己的长词”（#119，用 `engine.own_word_min_syllables` 控制）不算。
 
 ## 双拼不混简拼
 
@@ -62,7 +62,8 @@
 - 上游 1.8.2 修了 issue #68（43636a7）：键全部成对时不再出只对应一个键的单字，但前 7 个 ting 的字后面仍插 3 个声母词（`ty` 第 2 页：同样 同意 体验）；`vg` 仍能翻到 中国，`zgrm` 仍出 中国人民。
 - 上游 1.9.4 复查：`ty` 第 2 页仍是 廷 婷 同样 同意 体验，`vg` 第 2 页仍有 中国，`zgrm` 第一页仍是 增人们、祖国人民 等。补丁保留。
 - 2026-12-13 用户决定保留本补丁：全拼里 `ty` 只能是简拼，双拼里两键就是一个音节，不宜放简拼。上游 1.8.2 把桥接从 `pinyin_translator.cc` 搬到 `shuangpin_bridge.cc`，补丁随之移过去，规则不变。
-- 字母词：双拼自己能整个读出的（小鹤 `upj` 的 U盘）照常出；上游桥接夹在句子中间的字母词（我用U盘）出不来。
+- 上游 1.9.5 改用新的候选搜索（`engine.candidate_order` 默认 `lattice`），双拼不再走 `shuangpin_bridge.cc`，默认仍把单键当声母查且 `lattice.initials_on_page` 在第一页强留 1–2 个声母词。补丁在 `engine/src/lattice_source.cc` 给双拼关掉 `options.initials`（`&& !method.initials_kept`），末尾单键仍通过 `add_beginnings`（`kOpen`）保留，长句末尾只打声母照常出整句。字母词（`ReadAs::kLetter`）在 `spelling_rules.cc` 里单独加入，不受此限制。
+- 旧路径（`engine.candidate_order` 改为 `classic` 时）仍保留 `shuangpin_bridge.cc` 的补丁：双拼自己能整个读出的字母词（小鹤 `upj` 的 U盘）照常出；上游桥接夹在句子中间的字母词（我用U盘）出不来。
 
 ## 核对候选（probe.py）
 
