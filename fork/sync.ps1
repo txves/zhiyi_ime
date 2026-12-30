@@ -241,6 +241,13 @@ if (-not (& git grep -l -F 'kForkBridgeLongSentences' -- engine/src/shuangpin_br
 if (-not (& git grep -l -F 'if (!trailing_initial) return readings;' -- engine/src/shuangpin_bridge.cc)) {
     Write-Host '提示：engine/src/shuangpin_bridge.cc 里没有「双拼不混简拼」补丁，自然码 ty 第 2 页会有 同样 同意 体验。' -ForegroundColor Yellow
 }
+# 1.9.5 起全拼、双拼默认走新的候选搜索（engine.candidate_order = lattice），上面几项只管旧路径（classic），这里查新路径
+if (-not (& git grep -l -F 'options.initials = policy.abbreviations && !method.initials_kept;' -- engine/src/lattice_source.cc)) {
+    Write-Host '提示：engine/src/lattice_source.cc 里没有「双拼不混简拼」（新的候选搜索），双拼 ty 会混出 他 天 头。' -ForegroundColor Yellow
+}
+if (-not (& git grep -l -E 'longer_words.: 0,' -- data/default.json)) {
+    Write-Host '提示：data/default.json 的 lattice.longer_words 不是 0，新的候选搜索后面的页会有比输入长的词。' -ForegroundColor Yellow
+}
 $gxx = Get-Command g++ -ErrorAction SilentlyContinue
 if ($gxx) {
     $exe = Join-Path $env:TEMP 'zhiyi_verify_runas_patch.exe'
