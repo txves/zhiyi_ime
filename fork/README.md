@@ -7,7 +7,7 @@
 - 分支 `runas-other-user` = 上游 `main` + fork 的提交。fork 的 `main` 不做改动，安装和构建都用 `runas-other-user`。
 - fork 的提交有三类：
   1. **工具提交**：`fork/` 目录（说明、同步脚本、自检程序），全是新文件，不会与上游冲突。它排在最前，所以变基冲突时这些文件仍在工作区里；
-  2. **补丁提交**：见下面「自用补丁」的表；
+  2. **补丁提交**：见下面「当前与上游的差异」的表；
   3. **文档提交**：只改 `fork/`，不会冲突。
 - 提交标题以 `[fork: runas-other-user]` 开头、用中文。自用补丁改的行标同样的记号、用中文注释；打算提给上游的按上游写法（英文注释），提了以后上游合并就丢掉 fork 的版本。
 - **上游更新后**：双击 `fork\sync.bat`。它取上游、变基、自检各补丁还在、推送、在 fork 的 CI 上构建（约 20 分钟）、下载并核验安装程序到 `fork\out\`。用法和选项见 [同步与构建](doc/sync.md)。
@@ -16,16 +16,20 @@
 - 不装官方版：会覆盖补丁。设置里的“更新”提示指向官方版本，改为运行同步脚本。
 - 装好新版后，已经开着的程序还在用旧的输入法组件（`C:\Program Files\ZhiyiIME\<旧版本>\zhiyi_tsf_x64.dll`），要重开才用上新组件。只改 server 的（候选、上屏）装完就生效；要组件配合的（如 1.8.3 的横排按 ↓ 展开）重开前不生效。
 
-## 自用补丁
+## 当前与上游的差异
 
-| 补丁 | 改成什么 | 改的文件 |
-|---|---|---|
-| runas | server 单实例互斥体按用户区分，runas 启动的程序（另一个用户）也能用知意，各用户只连自己的 server。见 [runas.md](doc/runas.md) | `shared/include/cxxime/server_launcher.h` |
-| 选中项配色 | 内置外观的选中项：深色改为深蓝底、浅色字，浅色改为浅蓝底、深色字；AI 推荐项是蓝到紫的渐变 | `ui/src/candidate_window.cc` |
-| 长句候选窗 | 第一页整句最多 3 个（用上游 1.9.1 的配置项，只改默认值），长句只在第一页（窗口没摆下与辅助码翻页除外）；比输入长的词（`qrpn` 的 全频喇叭）一个也不出 | `data/default.json`、`engine/include/cxxime/lattice_config.h`（1.9.5 的 `longer_words`），`engine/src/` 的 `engine.cc`、`later_pages.h/.cc`、`pinyin_translator.cc`、`shuangpin_bridge.cc`、`candidate_tiers.h` |
-| 双拼不混简拼 | 双拼只在末尾单键（只打了声母）时按声母查，`ty` 只出 ting 的字（上游第 2 页有 同样 同意 体验）；1.9.5 的“自己的长词”（#119）在双拼下也不按单键声母触发 | `engine/src/lattice_source.cc`（1.9.5 默认路径）、`engine/src/engine.cc`（#119 与英文词近期使用比对）、`engine/src/shuangpin_bridge.cc`（旧路径） |
+相对于上游 `main`（`cbf2e407`，1.9.5 + #138），本分支只保留以下 **4 项自用补丁**（共改 11 个上游文件）以及 **`fork/` 目录**（同步构建脚本、依赖镜像备份脚本、自检程序、候选核对脚本与文档，另在 fork 的 Release `deps-mirror` 备份当前构建依赖）。
 
-候选核对工具：`python fork\probe.py <按键>`，见 [补丁细节](doc/patches.md#核对候选probepy)。
+| 补丁 | 上游默认 | 本 fork 现行行为 | 改动的文件 |
+|---|---|---|---|
+| runas | server 单实例互斥体 `Local\ZhiyiIME.Server` 按会话区分，同会话另一用户（`runas`）起不来 server | 互斥体按用户区分 `Local\ZhiyiIME.Server.<用户名>`（补 `std::wstring` 转换），各用户各自连自己的 server，不新增跨用户通道。见 [runas.md](doc/runas.md) | `shared/include/cxxime/server_launcher.h` |
+| 选中项配色 | 内置毛玻璃外观：深色浅蓝底深色字、浅色蓝底白字 | 深色深蓝底 `#1A366E` 浅色字、浅色浅蓝底 `#B8CFF8` 深蓝黑字 `#0B1A33`，AI 推荐项蓝紫渐变（未选中 40%）。皮肤、高对比度、语音/改错等其他弹窗不变（深色中英混输焦点底色随之偏淡） | `ui/src/candidate_window.cc` |
+| 长句候选窗 | 首页默认 5 个整句，4 音节以上长句压成 1–2 句，多余长句挪到后页（第 3 页开头再放 3 个）；后页最多放 200 个比输入长的词 | ① 首页默认整句个数改用上游配置默认值：`shown_sentences` 5→3、`long_input_syllables` 4→0；<br>② 4 字以上组合整句（含中英混输，不含学过/手动排过的）不进第 2 页及以后，**两处例外**：窗口较窄首页没摆下的长句放行到第 2 页，辅助码模式下保留长句翻页；<br>③ 比输入长的词（`qrpn` 的 全频喇叭）一个也不出：`lattice.longer_words` 200→0（`data/default.json` 与 `lattice_config.h` 同步，对全拼/双拼/注音/粤拼均生效；不含 #119 自己的长词） | 默认路径：`data/default.json`、`engine/include/cxxime/lattice_config.h`、`engine/src/engine.cc`、`engine/src/later_pages.h/.cc`；<br>仅旧路径 `classic`：`engine/src/candidate_tiers.h`、`engine/src/pinyin_translator.cc`、`engine/src/shuangpin_bridge.cc` |
+| 双拼不混简拼 | 1.9.5 新候选搜索（`lattice`）双拼仍把单键当声母查且首页强留 1–2 个声母词；#119 自己的长词与英文词近期使用比对也对双拼按声母匹配 | ① 双拼关闭单键声母拼法，只保留末尾单键未打完的声母（`kOpen`：`ty` 只出 ting、`vg` 不出 中国，`vuq` 仍出 主权，`veuivgjuhbx` 仍有整句，字母词与全拼简拼不受影响）；<br>② 双拼下 #119 自己的长词与英文词近期使用比对也关掉单键声母匹配（打满 4 个完整双拼音节仍可触发自己的长词，不再把 `vyur`/`bjdx` 两音节当 4 个声母） | 默认路径：`engine/src/lattice_source.cc`、`engine/src/engine.cc`；<br>仅旧路径 `classic`：`engine/src/shuangpin_bridge.cc` |
+
+- **已丢弃（上游已提供，不再与上游不同）**：光标修复（#60）、跟随系统分浅/深色皮肤（#65）、斜杠直接上屏（#66）、候选框固定串首（#67）、微信串首（#72）、双拼打全音节不补全（#73）、Shift+字母直接出大写（#88）、小字号补丁（改用上游六档，用户配置 `font_point: 11` 仍有效）。
+- **仅旧路径兼容保留**：`candidate_tiers.h`、`pinyin_translator.cc`、`shuangpin_bridge.cc` 与 `engine.cc` 的 `move_extra_sentences_back` 只在把 `engine.candidate_order` 改回 `"classic"` 时才走到，方便必要时回退。
+- **候选核对工具**：`python fork\probe.py <按键>`，见 [补丁细节](doc/patches.md#核对候选probepy)。
 
 ## 上游进展
 
@@ -62,7 +66,7 @@
 | issue #68 | 双拼混简拼（`ty` 混出 他 天 头） | 上游 1.8.2 修了（43636a7），但规则较宽：键全部成对时不再出单字，第 2 页仍放 3 个声母词（`ty`：同样 同意 体验），`vg` 仍翻到 中国。用户 2026-12-13 决定保留 fork 更严的「双拼不混简拼」：双拼两键就是一个音节，不宜放简拼 |
 | PR #72 | 微信里候选框固定在串首 | 原样合并（b9cf861），1.8.2 发布；fork 的提交已丢掉 |
 | PR #73 | 双拼打全的音节不补全（含候选学习记下的词） | 没合，上游按同一想法做得更彻底：双拼候选出口统一的读音检查、按音节边界查词（b22ce74、d6c01ac 等），`xm` 的 西安 这类边界不同的词也去掉；1.8.2 发布，署了共同作者。fork 的补丁已丢掉 |
-| PR #88 | 英文输入为“只打字母”时，中文模式 Shift+字母直接上屏（大写字母进组合没有用处，上屏还要多按一个空格、多打一个空格） | 没合，上游 1.9.0 改成单独的设置“Shift+字母”：开始打英文（默认）/ 直接打出大写字母，两种都不弹空候选框；发布说明致谢。选后一种和 fork 原来的效果一样（`Hni` 先上屏 H，再打 ni），fork 的补丁已丢掉。**两个用户装上新版后要各自选一次**，见下 |
+| PR #88 | 英文输入为“只打字母”时，中文模式 Shift+字母直接上屏（大写字母进组合没有用处，上屏还要多按一个空格、多打一个空格） | 没合，上游 1.9.0 改成单独的设置“Shift+字母”：开始打英文（默认）/ 直接打出大写字母，两种都不弹空候选框；发布说明致谢。选后一种和 fork 原来的效果一样（`Hni` 先上屏 H，再打 ni），fork 的补丁已丢掉。**两个用户装上新版后要各自选一次**，见上 |
 
 ## 其他说明（`fork/doc/`）
 
