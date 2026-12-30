@@ -3849,7 +3849,8 @@ double Engine::learned_words_recent_use(const std::string& input, const std::str
     TypedReadingOptions options;
     options.enable_fuzzy = policy.enable_fuzzy;
     options.fuzzy_groups = policy.fuzzy_groups;
-    options.initials = policy.abbreviations;
+    // [fork: runas-other-user] 双拼不混简拼：比对近期使用度时，双拼不按单键声母匹配中文词
+    options.initials = policy.abbreviations && !pinyin_method().initials_kept;
     options.still_typing = true;
     const TypedReadingMatcher typed(*pinyin, input, options);
     return runtime_->pinyin_dict().highest_recent_use(
@@ -4698,6 +4699,11 @@ TranslationResult Engine::translate_later_page(const QueryDeadline& deadline, in
         const TranslationResult& first_page = context_.first_page_translation();
         const std::size_t shown = static_cast<std::size_t>(
             (std::clamp)(context_.first_page_shown(visible_count), 0, static_cast<int>(first_page.entries.size())));
+        // [fork: runas-other-user] 辅助码模式下保留长句翻页；首页已选入但窗口没摆下的长句放行到第 2 页
+        if (aux || make_slot_aux(runtime_->config(), context_.composition()).on()) {
+            admission.allow_fork_long_sentences();
+        }
+        admission.allow_first_page_left(first_page.entries, shown);
         if (reads_by_lattice(context_.composition())) {
             list_lattice_pages(first_page, shown, admission, std::move(pool));
         } else if (!later) {
@@ -6116,7 +6122,8 @@ std::optional<SlotRequest> Engine::own_word_request(const TranslationRequest& re
     options.fuzzy_groups = policy.fuzzy_groups;
     const TypedReadingMatcher in_full(*pinyin, input, options);
     options.still_typing = true;
-    options.initials = policy.abbreviations;
+    // [fork: runas-other-user] 双拼不混简拼：自己的长词（#119）在双拼下不再按单键声母触发（如 vyur 出 知意输入法）
+    options.initials = policy.abbreviations && !pinyin_method().initials_kept;
     const TypedReadingMatcher begins(*pinyin, input, options);
     const std::shared_ptr<const ZhuyinTones> tones = request.tones.empty() ? nullptr : ZhuyinTones::shared();
     const std::optional<Candidate> word = runtime_->pinyin_dict().begun_own_word(

@@ -64,7 +64,9 @@ struct LatticeConfig {
     int slip_keys = 3;       // an input of fewer keys says nothing of a slip
     double gap = 14.0;       // a beginning this much worse than the best one is dropped
     int list = 80;           // sentences given for the whole input
-    int longer_words = 200;  // words that go on after the keys (你好吗 for "nihao"), for the later pages
+    // [fork: runas-other-user] 改为 0（上游 200），与 data/default.json 一致：保存配置只写与默认值不同的项，
+    // 缺省文件时也不出比输入长的词。
+    int longer_words = 0;  // words that go on after the keys (你好吗 for "nihao"), for the later pages
 
     // The places of the first page that go by the score alone; the others go first to words typed in full
     // (lattice/page_order.h).

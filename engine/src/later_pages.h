@@ -117,12 +117,17 @@ public:
     bool admit(const CandidateEntry& entry);
     // Whether `entry` was seen (shown or in seq).
     bool seen(const CandidateEntry& entry) const;
+    // [fork: runas-other-user] 辅助码翻页选字时放行长句；首页已选入但窗口没摆下的长句也放行到第 2 页
+    void allow_fork_long_sentences() { allow_long_sentences_ = true; }
+    void allow_first_page_left(const std::vector<CandidateEntry>& first_page, std::size_t shown);
     int extension_words() const { return state_.extension_words; }
     std::size_t input_bytes() const { return input_bytes_; }
 
 private:
     PagingState& state_;
     std::size_t input_bytes_ = 0;
+    bool allow_long_sentences_ = false;                // [fork: runas-other-user]
+    std::unordered_set<std::string> first_page_left_;  // [fork: runas-other-user]
 };
 
 // A source of seq: its entries, the first aux_block of them the F1 matching block. wholes_by_pool (Lead,

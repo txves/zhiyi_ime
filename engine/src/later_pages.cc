@@ -97,8 +97,17 @@ bool is_fork_long_sentence(const CandidateEntry& entry, std::size_t input_bytes)
     return chars >= 4;
 }
 
+// [fork: runas-other-user] 记录首页已选入但窗口没显示完的条目，避免翻页时被当作多余长句丢掉
+void PagingAdmission::allow_first_page_left(const std::vector<CandidateEntry>& first_page, std::size_t shown) {
+    for (std::size_t i = shown; i < first_page.size(); ++i) first_page_left_.insert(paging_identity(first_page[i]));
+}
+
 bool PagingAdmission::admit(const CandidateEntry& entry) {
-    if (is_fork_long_sentence(entry, input_bytes_)) return false;  // [fork: runas-other-user] 长句不进后面的页
+    // [fork: runas-other-user] 长句不进后面的页（辅助码模式、首页没显示完的长句除外）
+    if (!allow_long_sentences_ && is_fork_long_sentence(entry, input_bytes_) &&
+        first_page_left_.count(paging_identity(entry)) == 0) {
+        return false;
+    }
     if (state_.seen_ids.count(paging_identity(entry)) != 0) return false;
     if (use_display_dedup(entry) &&
         state_.seen_texts.count(entry.candidate.text) != 0) {
