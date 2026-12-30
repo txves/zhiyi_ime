@@ -212,7 +212,9 @@ std::shared_ptr<LatticeSource> LatticeSource::make(const Config& config, std::sh
     } else {
         lattice::SpellingOptions options;
         options.fuzzy_groups = policy.enable_fuzzy ? policy.fuzzy_groups : std::uint16_t{0};
-        options.initials = policy.abbreviations;
+        // [fork: runas-other-user] 双拼不混简拼：双拼（initials_kept）不再把单个键当声母查（小鹤 ty 只出 ting 的字，
+        // vg 不出 中国）。末尾只打了声母的那个键仍按 kOpen 读（spelling_rules.cc add_beginnings），长句末尾单键照样有整句。
+        options.initials = policy.abbreviations && !method.initials_kept;
         if (!jyutping) options.sound_slips = lattice::kMandarinSoundSlips;
         if (method.erhua) options.erhua_key = pinyin.erhua_key();
         tables->spellings = lattice::spelling_table_of(pinyin.spellings(), index->words->syllables(), options, tables->config);

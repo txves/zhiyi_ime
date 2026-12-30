@@ -327,7 +327,7 @@
         "sentence_slips": 2,
         "slip_keys": 3,
         "list": 80,
-        "longer_words": 200,
+        "longer_words": 0,
         "page_by_score": 3,
         "initials_on_page": 2,
         "second_sentence": 2.5,
