@@ -22,8 +22,8 @@
 |---|---|---|
 | runas | server 单实例互斥体按用户区分，runas 启动的程序（另一个用户）也能用知意，各用户只连自己的 server。见 [runas.md](doc/runas.md) | `shared/include/cxxime/server_launcher.h` |
 | 选中项配色 | 内置外观的选中项：深色改为深蓝底、浅色字，浅色改为浅蓝底、深色字；AI 推荐项是蓝到紫的渐变 | `ui/src/candidate_window.cc` |
-| 长句候选窗 | 第一页整句最多 3 个（用上游 1.9.1 的配置项，只改默认值），长句只在第一页；比输入长的词（`qrpn` 的 全频喇叭）一个也不出 | `data/default.json`（含 1.9.5 的 `lattice.longer_words`），`engine/src/` 的 `engine.cc`、`later_pages.h/.cc`、`pinyin_translator.cc`、`shuangpin_bridge.cc`、`candidate_tiers.h` |
-| 双拼不混简拼 | 双拼只在末尾单键（只打了声母）时按声母查，`ty` 只出 ting 的字（上游第 2 页有 同样 同意 体验） | `engine/src/lattice_source.cc`（1.9.5 起的默认路径）、`engine/src/shuangpin_bridge.cc`（旧路径） |
+| 长句候选窗 | 第一页整句最多 3 个（用上游 1.9.1 的配置项，只改默认值），长句只在第一页（窗口没摆下与辅助码翻页除外）；比输入长的词（`qrpn` 的 全频喇叭）一个也不出 | `data/default.json`、`engine/include/cxxime/lattice_config.h`（1.9.5 的 `longer_words`），`engine/src/` 的 `engine.cc`、`later_pages.h/.cc`、`pinyin_translator.cc`、`shuangpin_bridge.cc`、`candidate_tiers.h` |
+| 双拼不混简拼 | 双拼只在末尾单键（只打了声母）时按声母查，`ty` 只出 ting 的字（上游第 2 页有 同样 同意 体验）；1.9.5 的“自己的长词”（#119）在双拼下也不按单键声母触发 | `engine/src/lattice_source.cc`（1.9.5 默认路径）、`engine/src/engine.cc`（#119 与英文词近期使用比对）、`engine/src/shuangpin_bridge.cc`（旧路径） |
 
 候选核对工具：`python fork\probe.py <按键>`，见 [补丁细节](doc/patches.md#核对候选probepy)。
 
@@ -36,12 +36,12 @@
 - **1.9.3（12-25）**：中英混输、改错、高级模型、给 AI 应用用的 MCP（都默认关），句中辅助码，字号改为六档（#101），微信候选框位置（#100）。
 - **1.9.4（12-26）**：改句子里的一个词，高级模型可换成自己的模型（插件），第二、三候选键，语音最长 2 分钟、说话时文字直接显示在输入框里。
 - **1.9.5（12-29）**：全拼、双拼、注音、粤拼改用新的候选搜索（`engine.candidate_order` 默认 `lattice`，代码在 `engine/src/lattice*`、`engine_lattice*.cc`）：打错一个键也出对的词，没打完、只打声母时第一页更准；自己的长词打到第 4 个音节就出在第 2 位（#119）；高级模型可选 1.7B；语音“只输入我的声音”；搜索框、开始菜单里也能用改错窗口和语音条。
-- **1.9.5 和补丁的关系**：新的候选搜索不经过旧的翻译器（`pinyin_translator.cc`、`shuangpin_bridge.cc`），原来的补丁在那里不再起作用，分别接上：
-  - 双拼不混简拼：在 `lattice_source.cc` 给双拼关掉“单键当声母”的拼法；末尾只打了声母的键是另一种拼法（`kOpen`），不受影响，长句末尾单键仍有整句；
-  - 比输入长的词：新的搜索只把它们放在后面的页，`lattice.longer_words` 管个数，`data/default.json` 里改为 0；
-  - 第一页 3 个整句、长句只在第一页：新的搜索照样读 `engine.shown_sentences`、`long_input_syllables`，后面的页照样经过 `PagingAdmission::admit`，原补丁直接生效；
+- **1.9.5 和补丁的关系**：新的候选搜索不经过旧的翻译器（`pinyin_translator.cc`、`shuangpin_bridge.cc`），原来的补丁在那里不再起作用，分别接上并修补了评审发现的边界问题：
+  - 双拼不混简拼：在 `lattice_source.cc` 给双拼关掉“单键当声母”的拼法（末尾只打了声母的键走 `kOpen`，长句末尾单键仍有整句）；同时在 `engine.cc` 的“自己的长词”（#119）和英文词近期使用比对里也对双拼关掉声母匹配，避免双拼 4 个键（两音节）被当成 4 个声母触发长词；
+  - 比输入长的词：新的搜索只把它们放在后面的页，`lattice.longer_words` 管个数（对全拼、双拼、注音、粤拼都生效），`data/default.json` 和 `lattice_config.h` 同步改为 0（保持保存配置时的默认值一致）；
+  - 第一页 3 个整句、长句只在第一页：新的搜索照样读 `engine.shown_sentences`、`long_input_syllables`，后面的页照样经过 `PagingAdmission::admit`；`admit` 同时放行“首页已选入但因窗口较窄没显示完的长句”以及“辅助码模式下的长句翻页”；
   - 旧路径的补丁都留着：在 `default.json` 里写 `engine.candidate_order` 为 `classic` 就回到旧的翻译器（1.9.5 的新功能随之没有）。
-  - 自己的长词（#119）是另一回事，不受上面两项影响，保留上游默认；不要时写 `engine.own_word_min_syllables` 为 0。
+  - 自己的长词（#119）在双拼下仍可在打满 4 个完整双拼音节后触发（不再按声母触发）；不要时写 `engine.own_word_min_syllables` 为 0。
 - **1.9.3 / 1.9.4 和补丁的关系**：
   - runas：1.9.3 起 `server/src/main.cc` 把互斥体名拷进 `std::wstring`，原补丁编不过（变基时不报冲突），已补上这个转换，自检也加了这种写法。新加的 MCP 走按用户区分的控制管道，不跨用户；
   - 字号：上游的六档够用（特小 10、小 12 pt），用户 2026-12-26 决定丢掉补丁。现在配置的 11 pt 照常生效，设置里显示为“小”；

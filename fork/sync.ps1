@@ -167,7 +167,7 @@ $based = $LASTEXITCODE -eq 0
 # 本地分支有没推送的提交（新补丁）时也要推送、构建
 $pushed = (& git rev-parse $Branch) -eq (& git rev-parse $remoteBranch)
 if ($based -and $pushed -and -not $Force) {
-    Write-Host "$remoteBranch 已基于最新的 upstream/main，无需同步（-Force 可强制重新构建）。"
+    Write-Host "$remoteBranch 已基于最新的 upstream/main，无需同步（-Force 可强制重新构建；如已有构建正在进行或已完成，可用 -RunId <运行编号> 下载核验）。"
     exit 0
 }
 
@@ -232,8 +232,10 @@ if (-not (& git grep -l -F 'kLeadingExtensionWords = 0' -- engine/src/candidate_
 if (-not (& git grep -l -F 'continue;  // [fork: runas-other-user]' -- engine/src/pinyin_translator.cc)) {
     Write-Host '提示：engine/src/pinyin_translator.cc 的 defer_extension_candidates 里没有「比输入长的词丢掉」，qrpn 会翻出 全频喇叭。' -ForegroundColor Yellow
 }
-if (-not (& git grep -l -F 'if (is_fork_long_sentence(entry, input_bytes_)) return false;' -- engine/src/later_pages.cc)) {
-    Write-Host '提示：engine/src/later_pages.cc 里没有「长句只在第一页」补丁，翻到第 3 页起又会出现长句。' -ForegroundColor Yellow
+if (-not (& git grep -l -F 'first_page_left_.count(paging_identity(entry)) == 0' -- engine/src/later_pages.cc) -or
+    -not (& git grep -l -F 'admission.allow_first_page_left(first_page.entries, shown);' -- engine/src/engine.cc) -or
+    -not (& git grep -l -F 'admission.allow_fork_long_sentences();' -- engine/src/engine.cc)) {
+    Write-Host '提示：later_pages.cc / engine.cc 的「长句只在第一页（保留首页未显示完与辅助码翻页）」补丁不完整。' -ForegroundColor Yellow
 }
 if (-not (& git grep -l -F 'kForkBridgeLongSentences' -- engine/src/shuangpin_bridge.cc)) {
     Write-Host '提示：engine/src/shuangpin_bridge.cc 里没有「桥接长句最多 8 个」补丁，双拼末尾单个声母时第一页会只剩 3 个长句。' -ForegroundColor Yellow
@@ -242,11 +244,13 @@ if (-not (& git grep -l -F 'if (!trailing_initial) return readings;' -- engine/s
     Write-Host '提示：engine/src/shuangpin_bridge.cc 里没有「双拼不混简拼」补丁，自然码 ty 第 2 页会有 同样 同意 体验。' -ForegroundColor Yellow
 }
 # 1.9.5 起全拼、双拼默认走新的候选搜索（engine.candidate_order = lattice），上面几项只管旧路径（classic），这里查新路径
-if (-not (& git grep -l -F 'options.initials = policy.abbreviations && !method.initials_kept;' -- engine/src/lattice_source.cc)) {
-    Write-Host '提示：engine/src/lattice_source.cc 里没有「双拼不混简拼」（新的候选搜索），双拼 ty 会混出 他 天 头。' -ForegroundColor Yellow
+if (-not (& git grep -l -F 'options.initials = policy.abbreviations && !method.initials_kept;' -- engine/src/lattice_source.cc) -or
+    -not (& git grep -l -F 'options.initials = policy.abbreviations && !pinyin_method().initials_kept;' -- engine/src/engine.cc)) {
+    Write-Host '提示：lattice_source.cc / engine.cc 里没有完整的「双拼不混简拼」补丁（新候选搜索及自己的长词 #119）。' -ForegroundColor Yellow
 }
-if (-not (& git grep -l -E 'longer_words.: 0,' -- data/default.json)) {
-    Write-Host '提示：data/default.json 的 lattice.longer_words 不是 0，新的候选搜索后面的页会有比输入长的词。' -ForegroundColor Yellow
+if (-not (& git grep -l -E 'longer_words.: 0,' -- data/default.json) -or
+    -not (& git grep -l -F 'int longer_words = 0;' -- engine/include/cxxime/lattice_config.h)) {
+    Write-Host '提示：data/default.json 或 lattice_config.h 的 longer_words 不是 0，新的候选搜索后面的页会有比输入长的词。' -ForegroundColor Yellow
 }
 $gxx = Get-Command g++ -ErrorAction SilentlyContinue
 if ($gxx) {

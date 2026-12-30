@@ -40,3 +40,4 @@ private 的词库、学习数据、设置放在 private 自己的用户目录下
 
 - 本用户运行安装/升级程序时，如果 private 的 server 还在运行，安装程序先请它退出；超过 5 秒还没退出就会被强制结束，未保存的学习数据可能丢失。升级前在 private 的程序（xxx.exe）里切到知意，右键任务栏上的知意图标选“退出”：这个命令走 private 自己的管道，private 的 server 会保存后退出。
 - 本用户在设置里迁移数据文件夹或恢复备份时，会请同一桌面上所有知意 server 保存后退出，private 的也包括在内。下次在 private 的程序里切到知意时会自动重新拉起。
+- `Local\ZhiyiIME.Settings.Instance`、`Local\ZhiyiIME.DataMove`、`Local\ZhiyiIME.ProblemLog` 仍保持上游的会话级命名：两个用户不会同时打开各自的设置窗口或并发迁移数据目录，但不会阻塞打字或跨用户泄露数据。
