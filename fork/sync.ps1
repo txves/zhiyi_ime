@@ -234,7 +234,8 @@ if (-not (& git grep -l -F 'continue;  // [fork: runas-other-user]' -- engine/sr
 }
 if (-not (& git grep -l -F 'first_page_left_.count(paging_identity(entry)) == 0' -- engine/src/later_pages.cc) -or
     -not (& git grep -l -F 'admission.allow_first_page_left(first_page.entries, shown);' -- engine/src/engine.cc) -or
-    -not (& git grep -l -F 'admission.allow_fork_long_sentences();' -- engine/src/engine.cc)) {
+    -not (& git grep -l -F 'admission.allow_fork_long_sentences();' -- engine/src/engine.cc) -or
+    -not (& git grep -l -F 'first_page.entries.front().aux_reading' -- engine/src/engine.cc)) {
     Write-Host '提示：later_pages.cc / engine.cc 的「长句只在第一页（保留首页未显示完与辅助码翻页）」补丁不完整。' -ForegroundColor Yellow
 }
 if (-not (& git grep -l -F 'kForkBridgeLongSentences' -- engine/src/shuangpin_bridge.cc)) {

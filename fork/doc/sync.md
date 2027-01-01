@@ -29,7 +29,7 @@ powershell -ExecutionPolicy Bypass -File fork\sync.ps1 -Wait
 
 ## 构建与核验
 
-构建用的是上游原样的 `release-installer.yml`：公开工具链（`scripts/toolchain.lock.json`）、依赖哈希锁定，产物带构建来源证明，并在第二台干净的 runner 上校验过。脚本下载后已经核验过；也可以自行核对：
+构建用的是上游原样的 `release-installer.yml`：公开工具链（`scripts/toolchain.lock.json`）、依赖哈希锁定，产物带构建来源证明，并在第二台干净的 runner 上校验过（1.9.6 起工作流新增可选参数 `split_hant`，手动触发默认为 `false`，仍打包内置繁体中文，免单独下载繁体离线包）。脚本下载后已经核验过；也可以自行核对：
 
 ```
 gh attestation verify <文件> --repo txves/zhiyi_ime --signer-workflow txves/zhiyi_ime/.github/workflows/release-installer.yml
@@ -59,7 +59,7 @@ gh attestation verify <文件> --repo txves/zhiyi_ime --signer-workflow txves/zh
   - 语音端点检测模型和中英词汇包（上游 Release）；
   - ONNX Runtime、DirectML、WebView2 SDK 和 NSIS。
 
-  同步脚本每次推送后运行 `fork\mirror_deps.ps1`：上游换了依赖时只下载新的，旧版本在本机和 Release 上都删掉，备份始终只有当前构建要用的这一份（1.9.5 约 192 MB）。`index.tsv` 列出每个哈希对应的文件和原始地址，也可以单独运行这个脚本补齐。
+  同步脚本每次推送后运行 `fork\mirror_deps.ps1`：上游换了依赖时只下载新的，旧版本在本机和 Release 上都删掉，备份始终只有当前构建要用的这一份（1.9.6 约 192 MB）。`index.tsv` 列出每个哈希对应的文件和原始地址，也可以单独运行这个脚本补齐。
 - **上游消失后的操作**：运行 `powershell -ExecutionPolicy Bypass -File fork\mirror_deps.ps1 -UseMirror`。它在工作流的「Restore downloads」前插入一步，把镜像下载到构建缓存目录，并提交这处改动。之后的步骤：
   1. 推送：`git push origin runas-other-user`；
   2. 触发构建：`gh workflow run release-installer.yml --ref runas-other-user -R txves/zhiyi_ime`；

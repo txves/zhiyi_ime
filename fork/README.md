@@ -18,14 +18,14 @@
 
 ## 当前与上游的差异
 
-相对于上游 `main`（`cbf2e407`，1.9.5 + #138），本分支只保留以下 **4 项自用补丁**（共改 11 个上游文件）以及 **`fork/` 目录**（同步构建脚本、依赖镜像备份脚本、自检程序、候选核对脚本与文档，另在 fork 的 Release `deps-mirror` 备份当前构建依赖）。
+相对于上游 `main`（`11241481`，1.9.6），本分支只保留以下 **4 项自用补丁**（共改 11 个上游文件）以及 **`fork/` 目录**（同步构建脚本、依赖镜像备份脚本、自检程序、候选核对脚本与文档，另在 fork 的 Release `deps-mirror` 备份当前构建依赖）。
 
 | 补丁 | 上游默认 | 本 fork 现行行为 | 改动的文件 |
 |---|---|---|---|
 | runas | server 单实例互斥体 `Local\ZhiyiIME.Server` 按会话区分，同会话另一用户（`runas`）起不来 server | 互斥体按用户区分 `Local\ZhiyiIME.Server.<用户名>`（补 `std::wstring` 转换），各用户各自连自己的 server，不新增跨用户通道。见 [runas.md](doc/runas.md) | `shared/include/cxxime/server_launcher.h` |
 | 选中项配色 | 内置毛玻璃外观：深色浅蓝底深色字、浅色蓝底白字 | 深色深蓝底 `#1A366E` 浅色字、浅色浅蓝底 `#B8CFF8` 深蓝黑字 `#0B1A33`，AI 推荐项蓝紫渐变（未选中 40%）。皮肤、高对比度、语音/改错等其他弹窗不变（深色中英混输焦点底色随之偏淡） | `ui/src/candidate_window.cc` |
-| 长句候选窗 | 首页默认 5 个整句，4 音节以上长句压成 1–2 句，多余长句挪到后页（第 3 页开头再放 3 个）；后页最多放 200 个比输入长的词 | ① 首页默认整句个数改用上游配置默认值：`shown_sentences` 5→3、`long_input_syllables` 4→0；<br>② 4 字以上组合整句（含中英混输，不含学过/手动排过的）不进第 2 页及以后，**两处例外**：窗口较窄首页没摆下的长句放行到第 2 页，辅助码模式下保留长句翻页；<br>③ 比输入长的词（`qrpn` 的 全频喇叭）一个也不出：`lattice.longer_words` 200→0（`data/default.json` 与 `lattice_config.h` 同步，对全拼/双拼/注音/粤拼均生效；不含 #119 自己的长词） | 默认路径：`data/default.json`、`engine/include/cxxime/lattice_config.h`、`engine/src/engine.cc`、`engine/src/later_pages.h/.cc`；<br>仅旧路径 `classic`：`engine/src/candidate_tiers.h`、`engine/src/pinyin_translator.cc`、`engine/src/shuangpin_bridge.cc` |
-| 双拼不混简拼 | 1.9.5 新候选搜索（`lattice`）双拼仍把单键当声母查且首页强留 1–2 个声母词；#119 自己的长词与英文词近期使用比对也对双拼按声母匹配 | ① 双拼关闭单键声母拼法，只保留末尾单键未打完的声母（`kOpen`：`ty` 只出 ting、`vg` 不出 中国，`vuq` 仍出 主权，`veuivgjuhbx` 仍有整句，字母词与全拼简拼不受影响）；<br>② 双拼下 #119 自己的长词与英文词近期使用比对也关掉单键声母匹配（打满 4 个完整双拼音节仍可触发自己的长词，不再把 `vyur`/`bjdx` 两音节当 4 个声母） | 默认路径：`engine/src/lattice_source.cc`、`engine/src/engine.cc`；<br>仅旧路径 `classic`：`engine/src/shuangpin_bridge.cc` |
+| 长句候选窗 | 首页默认 5 个整句，4 音节以上长句压成 1–2 句，多余长句挪到后页（第 3 页开头再放 3 个）；后页最多放 200 个比输入长的词 | ① 首页默认整句个数改用上游配置默认值：`shown_sentences` 5→3、`long_input_syllables` 4→0；<br>② 4 字以上组合整句（含中英混输，不含学过/手动排过的）不进第 2 页及以后，**两处例外**：窗口较窄首页没摆下的长句放行到第 2 页，辅助码模式下（含 1.9.6 进 `lattice` 的双拼直接辅助码居首时）保留长句翻页；<br>③ 比输入长的词（`qrpn` 的 全频喇叭）一个也不出：`lattice.longer_words` 200→0（`data/default.json` 与 `lattice_config.h` 同步，对全拼/双拼/注音/粤拼均生效；不含 #119 自己的长词） | 默认路径：`data/default.json`、`engine/include/cxxime/lattice_config.h`、`engine/src/engine.cc`、`engine/src/later_pages.h/.cc`；<br>仅旧路径 `classic`：`engine/src/candidate_tiers.h`、`engine/src/pinyin_translator.cc`、`engine/src/shuangpin_bridge.cc` |
+| 双拼不混简拼 | 1.9.6 `lattice` 在整串键成双拼时不再把整音节与单声母混读，但仍保留纯声母词（`ty`/`vg`）且首页强留 1–2 个声母词；#119 自己的长词与英文词近期使用比对也对双拼按声母匹配 | ① 双拼关闭单键声母拼法，只保留末尾单键未打完的声母（`kOpen`：`ty` 只出 ting、`vg` 不出 中国，`vuq` 仍出 主权，`veuivgjuhbx` 仍有整句，字母词与全拼简拼不受影响）；<br>② 双拼下 #119 自己的长词与英文词近期使用比对也关掉单键声母匹配（打满 4 个完整双拼音节仍可触发自己的长词，不再把 `vyur`/`bjdx` 两音节当 4 个声母） | 默认路径：`engine/src/lattice_source.cc`、`engine/src/engine.cc`；<br>仅旧路径 `classic`：`engine/src/shuangpin_bridge.cc` |
 
 - **已丢弃（上游已提供，不再与上游不同）**：光标修复（#60）、跟随系统分浅/深色皮肤（#65）、斜杠直接上屏（#66）、候选框固定串首（#67）、微信串首（#72）、双拼打全音节不补全（#73）、Shift+字母直接出大写（#88）、小字号补丁（改用上游六档，用户配置 `font_point: 11` 仍有效）。
 - **仅旧路径兼容保留**：`candidate_tiers.h`、`pinyin_translator.cc`、`shuangpin_bridge.cc` 与 `engine.cc` 的 `move_extra_sentences_back` 只在把 `engine.candidate_order` 改回 `"classic"` 时才走到，方便必要时回退。
@@ -33,13 +33,21 @@
 
 ## 上游进展
 
-- **当前基于**：上游 `main` 的 cbf2e407（1.9.5 发布后合入 #138），2026-12-30 同步。
+- **当前基于**：上游 `main` 的 11241481（1.9.6），2027-01-01 同步。
 - **1.9.0（2026-12-19）**：繁體中文、注音、粵拼，导入形码码表，新的设置页“语言与输入”（每种输入方式各有一套设置），“Shift+字母”选项（来自 PR #88）。
 - **1.9.1（12-21）**：长句没打完时第一页更清爽（#89），AI 推荐拆成几个开关，导入辅助码码表，双拼直接打辅助码（默认关）。
 - **1.9.2（12-21）**：单音节翻页先列完本音的字。
 - **1.9.3（12-25）**：中英混输、改错、高级模型、给 AI 应用用的 MCP（都默认关），句中辅助码，字号改为六档（#101），微信候选框位置（#100）。
 - **1.9.4（12-26）**：改句子里的一个词，高级模型可换成自己的模型（插件），第二、三候选键，语音最长 2 分钟、说话时文字直接显示在输入框里。
 - **1.9.5（12-29）**：全拼、双拼、注音、粤拼改用新的候选搜索（`engine.candidate_order` 默认 `lattice`，代码在 `engine/src/lattice*`、`engine_lattice*.cc`）：打错一个键也出对的词，没打完、只打声母时第一页更准；自己的长词打到第 4 个音节就出在第 2 位（#119）；高级模型可选 1.7B；语音“只输入我的声音”；搜索框、开始菜单里也能用改错窗口和语音条。
+- **1.9.6（12-31）**：繁体中文数据拆为可选独立包（#139，官方安装包缩小约四成）；混输改为独立快捷键 `Ctrl+Alt+M`（#150，切换语言键不再轮到混输）；双拼直接辅助码进入 `lattice` 整句搜索（#149），双拼手动排位生效，双拼整音节与单声母分离（仍保留纯声母词）；简体五笔 86 整句输入（#152）与 `Shift+U`/`V` 改打大写字母（#143）；自定义跟词候选（#135）；快捷短语相对日期与日期/表达式模板（#151）；联想词 `Tab` 上屏与双按 `←`/`→` 退出（#141/#144）；原始字母留在候选里（#145）；按软件记忆语言状态（#134）；微信等无光标处语言切换提示（#128，重开程序生效）；英文选“只打字母”时中文模式 `Shift+字母` 也有英文候选（#120）；MCP 从“实验室”移至“高级”页。
+- **1.9.6 和补丁的关系**：
+  - 双拼不混简拼：上游 1.9.6 在 `lattice` 里新增 `initials_apart`（`SentenceSearch`/`WordChart`），整串键能读成完整双拼时不再混插单声母（同时也防止句中单字母词错位），但**明确保留纯声母词**（`ty` 仍有 同样/同意/体验，`vg` 仍有 中国），且 #119 自己的长词与英文词近期使用比对仍开着声母匹配；本 fork 保留 `lattice_source.cc` 和 `engine.cc` 的三处补丁，与上游 `initials_apart` 及直接辅助码兼容共存；
+  - 长句候选窗：1.9.6 把双拼直接辅助码迁入 `lattice`（不再经过 `slot_aux`），`translate_later_page` 同步放行直接辅助码居首（`first_page.entries.front().aux_reading`）时的长句翻页；新加的原始字母候选（#145）、跟词候选（#135）与五笔整句（#152）均不触发长句拦截；
+  - runas：`ipc/src/ipc_server.cc` 新增的按软件记忆（#134）通过 `GetNamedPipeClientProcessId` 查询连到本用户管道的客户端进程，仅限同用户且不跨用户，单实例互斥体补丁与 `verify_runas_patch.cc` 照常有效；
+  - 选中项配色：上游未改动相关文件，直接沿用；
+  - 繁体包拆分：上游 `release-installer.yml` 手动触发默认 `split_hant=false`（仍打包内置繁体），本 fork 的 `sync.ps1` 不改工作流，保持单安装包免另下繁体离线包，多用户（`private`）也不用单独装繁体。
+  - 注意：1.9.6 起词表与快捷短语格式有扩展，如降回 1.9.5 需先在“词库”页导出备份；曾打开过混输的，需改用 `Ctrl+Alt+M` 进出混输。
 - **1.9.5 和补丁的关系**：新的候选搜索不经过旧的翻译器（`pinyin_translator.cc`、`shuangpin_bridge.cc`），原来的补丁在那里不再起作用，分别接上并修补了评审发现的边界问题：
   - 双拼不混简拼：在 `lattice_source.cc` 给双拼关掉“单键当声母”的拼法（末尾只打了声母的键走 `kOpen`，长句末尾单键仍有整句）；同时在 `engine.cc` 的“自己的长词”（#119）和英文词近期使用比对里也对双拼关掉声母匹配，避免双拼 4 个键（两音节）被当成 4 个声母触发长词；
   - 比输入长的词：新的搜索只把它们放在后面的页，`lattice.longer_words` 管个数（对全拼、双拼、注音、粤拼都生效），`data/default.json` 和 `lattice_config.h` 同步改为 0（保持保存配置时的默认值一致）；
