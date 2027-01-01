@@ -4699,8 +4699,10 @@ TranslationResult Engine::translate_later_page(const QueryDeadline& deadline, in
         const TranslationResult& first_page = context_.first_page_translation();
         const std::size_t shown = static_cast<std::size_t>(
             (std::clamp)(context_.first_page_shown(visible_count), 0, static_cast<int>(first_page.entries.size())));
-        // [fork: runas-other-user] 辅助码模式下保留长句翻页；首页已选入但窗口没摆下的长句放行到第 2 页
-        if (aux || make_slot_aux(runtime_->config(), context_.composition()).on()) {
+        // [fork: runas-other-user] 辅助码模式下保留长句翻页（含 1.9.6 进 lattice 的双拼直接辅助码）；
+        // 首页已选入但窗口没摆下的长句放行到第 2 页
+        const bool direct_aux_first = !first_page.entries.empty() && first_page.entries.front().aux_reading;
+        if (aux || make_slot_aux(runtime_->config(), context_.composition()).on() || direct_aux_first) {
             admission.allow_fork_long_sentences();
         }
         admission.allow_first_page_left(first_page.entries, shown);
